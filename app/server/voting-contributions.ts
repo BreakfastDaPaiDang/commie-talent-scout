@@ -11,12 +11,20 @@ export async function personnelCredits(db:D1Database, account:string|null, until
   const observations = db.prepare(`WITH meaningful AS (
     SELECT o.id,o.author_id account,o.archive_id archive,CASE WHEN a.deleted=0 OR ?4=1 THEN a.name ELSE '已删除档案' END title,
       CASE WHEN a.deleted=0 OR ?4=1 THEN ${archivePath} ELSE '' END path,
-      v.created_at at,v.occurred_at occurred,row_number() OVER(PARTITION BY o.id ORDER BY v.version) pos
+      v.created_at at,v.occurred_at occurred,o.deleted_at observationDeleted,a.deleted_at archiveDeleted,
+      min(?2,strftime('%Y-%m-%dT%H:%M:%fZ',v.created_at,'+8 hours','start of month','+1 month','-8 hours','-0.001 seconds')) cutoff,
+      row_number() OVER(PARTITION BY o.id ORDER BY v.version) pos
     FROM observations o JOIN observation_versions v ON v.observation_id=o.id JOIN archives a ON a.id=o.archive_id
     WHERE (?1 IS NULL OR o.author_id=?1) AND v.created_at<=?2
       AND (length(trim(v.body,' 　。，、！？；：…·.,!?-0123456789'||char(9,10,13)))>0 OR EXISTS (
         SELECT 1 FROM version_attachments im WHERE im.observation_id=o.id AND im.content_version=v.version))
-  ) SELECT * FROM meaningful WHERE pos=1 AND at>=?3 ORDER BY at,id`).bind(account,until,votingStartUtc,Number(admin));
+  ) SELECT id,account,archive,title,path,at,occurred FROM meaningful m WHERE pos=1 AND at>=?3
+    AND COALESCE((SELECT e.kind='observation.deleted' FROM archive_events e WHERE e.archive_id=m.archive
+      AND e.observation_id=m.id AND e.kind IN ('observation.deleted','observation.restored')
+      AND e.created_at<=m.cutoff ORDER BY e.seq DESC LIMIT 1),m.observationDeleted<=m.cutoff,0)=0
+    AND COALESCE((SELECT e.kind='archive.deleted' FROM archive_events e WHERE e.archive_id=m.archive
+      AND e.kind IN ('archive.deleted','archive.restored') AND e.created_at<=m.cutoff ORDER BY e.seq DESC LIMIT 1),
+      m.archiveDeleted<=m.cutoff,0)=0 ORDER BY at,id`).bind(account,until,votingStartUtc,Number(admin));
   const tasks = db.prepare(`WITH finished AS (
     SELECT e.*,row_number() OVER(PARTITION BY e.task_id ORDER BY e.created_at,e.rowid) pos
     FROM work_task_events e WHERE e.kind IN ('task.completed','completed') AND e.created_at<=?2

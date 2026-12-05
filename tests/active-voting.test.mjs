@@ -60,3 +60,23 @@ test('ordinary and admin ballots require points; contributions take effect throu
   assert.equal((await new PersonnelRecognition(f.env,actor,'web').summary({archive_id:ballot.archive_id})).eligible,true);
   assert.equal((await casts.recognize(ballot)).quota_remaining,1);
 });
+
+test('retracted observations are excluded at settlement, restorations are dated, and the next month uses the settled balance',async t=>{
+  const f=fixture();t.after(f.close);
+  const archive=await new Archives(f.env,f.actor,'web').create({type:'person',name:'归档样本',request_id:uuid()});
+  const o=await new Observations(f.env,f.actor,'web').create({archive_id:archive.id,body:'一项有来源的工作记录',request_id:uuid()});
+  const initial='2026-11-02T03:00:00.000Z';
+  f.sqlite.prepare('UPDATE observations SET created_at=? WHERE id=?').run(initial,o.id);
+  f.sqlite.prepare('UPDATE observation_versions SET created_at=? WHERE observation_id=?').run(initial,o.id);
+  const points=async at=>(await personnelCredits(f.env.DB,f.actor.id,at)).filter(c=>c.kind==='observation').length;
+  const change=(kind,at)=>f.sqlite.prepare("INSERT INTO archive_events(id,archive_id,actor_id,source,kind,observation_id,created_at) VALUES(?,?,?,'web',?,?,?)")
+    .run(uuid(),archive.id,f.actor.id,kind,o.id,at);
+  change('observation.deleted','2026-11-03T03:00:00.000Z');
+  assert.equal(await points(initial),1);
+  assert.equal(await points('2026-12-05T15:59:59.999Z'),0);
+  change('observation.restored','2026-11-28T04:00:00.000Z');
+  assert.equal(await points('2026-11-27T16:00:00.000Z'),0);
+  assert.equal(await points('2026-11-30T15:59:59.999Z'),1);
+  change('observation.deleted','2026-11-30T16:00:00.000Z');
+  assert.equal(await points('2026-12-05T15:59:59.999Z'),1);
+});
