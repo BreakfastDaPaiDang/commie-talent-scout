@@ -19,7 +19,7 @@ import {verifyWithdrawals} from './verify-knowledge-withdrawals.mjs';
 import {verifyKnowledgeDocumentScopes} from './verify-knowledge-scopes.mjs';
 
 const f=await connectedFixture(),base='http://127.0.0.1:8797',out='tmp/verification/knowledge-workspace';mkdirSync(out,{recursive:true});
-const identity=(await f.call('/api/identity')).body,services=[{...identity,hasVotingRights:async()=>true},...f.k.actors.slice(1,3)].map(a=>new KnowledgeWorkspace(f.k.db,a));
+const identity=await f.workspaceIdentity(),services=[identity,...f.k.actors.slice(1,3)].map(a=>new KnowledgeWorkspace(f.k.db,a));
 const writer=services[0],titles=['审核应该了解什么','验证目标的理论能力','从实际作品展开追问','已知信息不必重复询问','资料整理需要校对协作'];
 const body='从参与意愿、能力与投入、协作与支持三个方面，梳理审核需要重点了解的内容。\n\n## 参与意愿\n了解对方加入的动机与期望，确认其对组织定位与现状有基本认识。\n\n## 能力与投入\n结合过往经历或作品判断实际水平。了解可以投入的时间与精力。\n\n## 协作与支持\n了解沟通方式与协作习惯，以及所需的资源、工具和指导。';
 for (const tag of ['知性','组织','工程']) {

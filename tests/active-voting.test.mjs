@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID as uuid} from 'node:crypto';
 import {fixture} from './d1-fixture.mjs';
-import {formalActor} from './personnel-fixture.mjs';
+import {formalActor,historicalSql} from './personnel-fixture.mjs';
 import {summarizeVoting,votingMonth} from '../app/shared/voting.ts';
 import {personnelCredits,reconcileCredits} from '../app/server/voting-contributions.ts';
 import {votingRecords} from '../app/server/voting.ts';
@@ -42,6 +42,7 @@ test('an archive earns once on its first uninterrupted 30-day interval, using it
   event('archive.closed','2026-11-01T00:00:00.000Z');event('archive.reopened','2026-11-02T00:00:00.000Z');
   const facts=at=>personnelCredits(f.env.DB,f.actor.id,at);
   assert.equal((await facts('2026-12-01T23:59:59.999Z')).length,0);
+  historicalSql(f,()=>f.sqlite.prepare("UPDATE archives SET status='已入伙', person_role='member' WHERE id=?").run(a.id));
   assert.equal((await facts('2026-12-02T00:00:00.000Z'))[0].points,1);
   event('archive.closed','2026-12-03T00:00:00.000Z');event('archive.reopened','2026-12-04T00:00:00.000Z');
   assert.equal((await facts('2027-02-01T00:00:00.000Z')).length,1);

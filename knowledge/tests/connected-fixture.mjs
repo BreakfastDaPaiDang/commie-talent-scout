@@ -3,6 +3,7 @@ import {historicalSql,seedVotingWork} from '../../tests/personnel-fixture.mjs';
 import {fixture,request} from './fixture.mjs';
 import {fixture as personnelFixture} from '../../tests/d1-fixture.mjs';
 import worker from '../src/index.ts';
+import {authenticate} from '../src/identity.ts';
 import personnel from '../../app/server/index.ts';
 import {digest} from '../../app/server/types.ts';
 export async function connectedFixture(){
@@ -18,7 +19,8 @@ export async function connectedFixture(){
  p.env.CATALOG_ORIGIN=env.APP_ORIGIN;p.env.CATALOG={fetch(req){return worker.fetch(req,env,ctx);}};
  const call=async(path,body,headers={Authorization:'Bearer '+token})=>{const response=await worker.fetch(new Request(env.APP_ORIGIN+path,{method:body===undefined?'GET':'POST',headers:{...headers,...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})}),env,ctx);return {status:response.status,headers:response.headers,body:await response.json()};};
  async function close(){await Promise.allSettled(pending);k.close();p.close();}
- return {k,p,env,ctx,call,paths,token,session,membership,objects,close};
+ const workspaceIdentity=()=>authenticate(new Request(env.APP_ORIGIN+'/api/identity',{headers:{Authorization:'Bearer '+token}}),env);
+ return {k,p,env,ctx,call,paths,token,session,membership,objects,close,workspaceIdentity};
 }
 
 export async function connectMcp(f,direct=false){
