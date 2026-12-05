@@ -2,7 +2,7 @@ name: Audit December 5 voting baseline
 on:
   push:
     branches: [main]
-    paths: ['scripts/audit-active-voting.mjs']
+    paths: ['scripts/audit-active-voting.mjs', 'app/server/voting-contributions.ts', 'app/server/voting.ts', 'app/shared/voting.ts', 'knowledge/src/contributions.ts']
   workflow_dispatch:
 permissions:
   contents: read
