@@ -26,10 +26,24 @@ export function seedRuleTask(f,archiveId,kind='audit'){
  f.sqlite.prepare("INSERT INTO work_tasks(id,archive_id,kind,title,purpose,delivery,source,status,deadline_at,created_by,created_at,updated_at,initiator_kind,initiator_id,priority,labels_json) VALUES(?,?,?,'历史人事任务','核对','留档交付','rule','open','2099-01-01T00:00:00.000Z',?,?,?,'member',?,'P1',?)").run(id,archiveId,kind,f.actor.id,at,at,f.actor.id,JSON.stringify([kind]));
  return f.sqlite.prepare('SELECT * FROM work_tasks WHERE id=?').get(id);
 }
+export function seedVotingWork(sqlite,account,at){
+ for(let i=0;i<3;i++){
+  sqlite.prepare("INSERT INTO work_tasks(id,kind,title,purpose,delivery,source,status,owner_id,deadline_at,created_by,created_at,updated_at,completed_at) VALUES(?,'custom','已完成的工作','核对','记录','manual','completed',?,?,?,?,?,?)").run(uuid(),account,at,account,at,at,at);
+ }
+}
 export function formalActor(f,options={}){
  const id=options.accountId??uuid(),archiveId=uuid(),credential=uuid(),at=new Date().toISOString();
  if(!options.accountId)f.sqlite.prepare("INSERT INTO members(id,username,name,role,password_hash,must_change_password,created_at,identity_kind) VALUES(?,?,?,?,'fixture',0,?,?)").run(id,id,options.name??'虚构认可社员',options.role??'member',at,options.identity_kind??'human');
  f.sqlite.prepare("INSERT INTO credentials(id,member_id,hash,kind,name,auth_epoch,created_at,expires_at,purpose) VALUES(?,?,?,'mcp','fixture',1,?,'2099-01-01T00:00:00.000Z',?)").run(credential,id,uuid(),at,options.identity_kind==='service'?'verification':'interactive');
+ if (!f.env.CATALOG) {
+  // Existing recognition scenarios start with two already-adopted shared versions per voter.
+  const accepted=[]; f.env.testAccepted=accepted; f.env.CATALOG_ORIGIN='https://knowledge.example';
+  f.env.CATALOG={async fetch(){return Response.json({accepted,adopted:accepted.length,pending:0});}};
+ }
+ if(options.identity_kind!=='service' && options.qualified!==false && f.env.testAccepted) {
+  for(let i=0;i<2;i++) f.env.testAccepted.push({account:id,document_id:uuid(),version_id:uuid(),at,title:'已采纳的测试知识'});
+ }
+ if(options.identity_kind!=='service' && options.qualified!==false && !f.env.testAccepted) seedVotingWork(f.sqlite,id,at);
  if(options.identity_kind!=='service'){
  historicalSql(f,()=>f.sqlite.prepare("INSERT INTO archives(id,type,name,status,person_role,member_status,linked_account_id,created_by,created_at,updated_at) VALUES(?,'person',?,'已入伙','member','可接工作',?,?,?,?)").run(archiveId,options.name??'虚构认可社员',id,id,at,at));
  f.sqlite.prepare('INSERT INTO personnel_legacy_archives VALUES(?)').run(archiveId);}

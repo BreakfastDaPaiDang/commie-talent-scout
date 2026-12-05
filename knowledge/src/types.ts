@@ -1,4 +1,7 @@
-export type Identity={id:string;name:string;username:string;role:'member'|'admin';eligible:boolean;membership_id:string|null;membership_name?:string|null;verified_at:string;environment:string};
+export type Identity={id:string;name:string;username:string;role:'member'|'admin';eligible:boolean;membership_id:string|null;membership_name?:string|null;verified_at:string;environment:string;hasVotingRights?:()=>Promise<boolean>};
+export async function requireVotingRights(actor:Identity) {
+ if (!await actor.hasVotingRights?.()) throw new KnowledgeError(403,'ACTIVE_VOTE_REQUIRED','当前尚未取得投票权，可到统计页查看贡献和差额');
+}
 export type Env={KNOWLEDGE_DB:D1Database;IDENTITY:Fetcher;CATALOG_FILES?:R2Bucket;ENVIRONMENT:'staging'|'production';IDENTITY_ORIGIN:string;APP_ORIGIN:string};
 export class KnowledgeError extends Error{
  constructor(readonly status:number,readonly code:string,message:string){super(message);}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {digest} from '../app/server/types.ts';
 import {request} from '../knowledge/tests/fixture.mjs';
-import {historicalSql} from '../tests/personnel-fixture.mjs';
+import {historicalSql,seedVotingWork} from '../tests/personnel-fixture.mjs';
 
 const day = 24 * 60 * 60 * 1000;
 const screen = {width:1440,height:1080};
@@ -27,6 +27,7 @@ export async function memberContext(browser,f,actor,base) {
   f.p.sqlite.prepare("INSERT INTO members(id,username,name,role,password_hash,must_change_password,created_at) VALUES(?,?,?,'member','fixture',0,?)").run(actor.id,actor.username,actor.name,at);
   historicalSql(f.p,()=>f.p.sqlite.prepare("INSERT INTO archives(id,type,name,status,person_role,member_status,linked_account_id,created_by,created_at,updated_at) VALUES(?,'person',?,'已入伙','member','可接工作',?,?,?,?)").run(actor.membership_id,actor.name,actor.id,actor.id,at,at));
   f.p.sqlite.prepare("INSERT INTO credentials(id,member_id,hash,kind,name,auth_epoch,created_at,expires_at) VALUES(?,?,?,'session','review-ui',1,?,'2099-01-01T00:00:00.000Z')").run(request(),actor.id,hash,at);
+  seedVotingWork(f.p.sqlite,actor.id,at);
   const context=await browser.newContext({viewport:screen});
   await context.addCookies([{name:'cts_session',value:session,url:base}]);
   return context;

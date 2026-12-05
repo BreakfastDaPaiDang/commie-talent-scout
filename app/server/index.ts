@@ -1,4 +1,5 @@
 import {PersonnelRecognition} from './personnel-recognition.ts';
+import {votingOverview,votingRecords,hasVotingRights} from './voting.ts';
 import {Resources} from './resources.ts';
 import {knowledgeIdentity,knowledgeMembers} from './knowledge-identity.ts';
 import {catalogProxy,catalogMode} from './catalog-bridge.ts';
@@ -94,6 +95,11 @@ app.post('/api/auth/logout',async c=>{
 });
 app.get('/api/workspace',async c=>{const actor=await authenticate(c.req.raw,c.env);return c.json({member:publicMember(actor)});});
 app.get('/api/knowledge/identity',async c=>c.json(await knowledgeIdentity(c.req.raw,c.env)));
+app.get('/api/voting/me',async c=>c.json(await votingOverview(c.env,await authenticate(c.req.raw,c.env))));
+app.get('/api/voting/eligibility',async c=>{
+ return c.json({held:await hasVotingRights(c.env,await authenticate(c.req.raw,c.env))});
+});
+app.get('/api/admin/voting',async c=>c.json((await votingRecords(c.env,await authenticate(c.req.raw,c.env),true)).records));
 app.get('/api/knowledge/members',async c=>c.json(await knowledgeMembers(c.req.raw,c.env)));
 app.get('/api/statistics',async c=>c.json(await statistics(c.env,await authenticate(c.req.raw,c.env),c.req.query())));
 app.get('/api/work-overview/recommendations',async c=>c.json(await new WorkRecommendations(c.env,await authenticate(c.req.raw,c.env)).read(c.req.query())));

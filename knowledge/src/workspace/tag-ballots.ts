@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { KnowledgeError, uid } from '../types.ts';
+import { KnowledgeError, requireVotingRights, uid } from '../types.ts';
 import type { KnowledgeTagProposal } from '../../../app/shared/knowledge.ts';
 import type { ServiceContext } from './context.ts';
 import { runCommand } from './command.ts';
@@ -68,6 +68,7 @@ export async function approveTag(context: ServiceContext, input: unknown) {
   return runCommand(context,a,'tag.approve',async at => {
     const actor = context.actor;
     if ('kind' in actor || !actor.membership_id) throw new KnowledgeError(403,'FORMAL_MEMBER_REQUIRED','仅当前绑定的正式社员可认可标签');
+    await requireVotingRights(actor);
     const p = await context.stmt(`SELECT p.*,c.version,c.pending FROM kw_tag_proposals p
       JOIN kw_categories c ON c.id=p.category_id WHERE p.id=?`,a.id)
       .first<{category_id:string;name:string;definition:string;version:number;pending:number;base_version:number;state:string;expires_at:string;author_id:string;author_name:string}>();

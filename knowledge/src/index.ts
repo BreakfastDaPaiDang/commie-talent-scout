@@ -8,6 +8,8 @@ import {KnowledgeError,type Env,type Identity} from './types.ts';
 import {catalogApp} from './catalog-http.ts';
 import {catalogIdentity} from './catalog-auth.ts';
 import {workspaceApp} from './workspace-http.ts';
+import {acceptedContributions} from './contributions.ts';
+import {z} from 'zod';
 
 const app=new Hono<{Bindings:Env;Variables:{identity:Identity;knowledge:Knowledge}}>();
 app.use('*',async(c,next)=>{
@@ -28,6 +30,14 @@ app.onError((error,c)=>{
 app.get('/api/health',c=>c.json({ok:true,service:'commie-knowledge',version:'0.4.0',catalog:1,workspace:1,reviews:1,category_annotations:1,branch_deletion:1,document_scopes:1,environment:c.env.ENVIRONMENT}));
 app.route('/api/catalog',catalogApp);
 app.route('/api/knowledge-workspace',workspaceApp);
+app.get('/api/voting-contributions',async c=>{
+ const actor=await authenticate(c.req.raw,c.env,true);
+ if(!actor.eligible && actor.role!=='admin') throw new KnowledgeError(403,'FORMAL_MEMBER_REQUIRED','仅正式成员可读取知识贡献');
+ const all=c.req.query('all')==='1';
+ if (all && actor.role!=='admin') throw new KnowledgeError(403,'ADMIN_REQUIRED','仅管理员可核对全员资格');
+ const at=z.iso.datetime().parse(c.req.query('at'));
+ return c.json(await acceptedContributions(c.env.KNOWLEDGE_DB,all?null:actor.id,at));
+});
 app.all('/mcp',async c=>handleMcp(c.req.raw,c.env,c.executionCtx as ExecutionContext,await catalogIdentity(c.req.raw,c.env)));
 app.use('*',async(c,next)=>{const actor=await authenticate(c.req.raw,c.env);c.set('identity',actor);c.set('knowledge',new Knowledge(c.env.KNOWLEDGE_DB,actor,undefined,c.env.APP_ORIGIN));await next();});
 app.get('/api/identity',c=>c.json(c.get('identity')));

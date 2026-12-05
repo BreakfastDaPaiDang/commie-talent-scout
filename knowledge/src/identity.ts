@@ -24,5 +24,10 @@ export async function authenticate(request:Request,env:Env,allowCookie=false):Pr
  let parsed:Identity;
  try{parsed=identity.parse(await response.json());}catch{throw new KnowledgeError(503,'IDENTITY_INVALID','身份服务返回无效，请稍后重试');}
  if(parsed.environment!==env.ENVIRONMENT||parsed.eligible!==!!parsed.membership_id||Math.abs(Date.now()-Date.parse(parsed.verified_at))>60000)throw new KnowledgeError(503,'IDENTITY_INVALID','身份信息环境或有效时间不匹配');
+ Object.defineProperty(parsed,'hasVotingRights',{enumerable:false,value:async()=>{
+   const check=await env.IDENTITY.fetch(new Request(origin.origin+'/api/voting/eligibility',{headers,redirect:'manual',signal:AbortSignal.timeout(10000)}));
+   if(!check.ok)throw new KnowledgeError(503,'VOTING_UNAVAILABLE','暂时无法核对投票资格，请稍后重试');
+   return z.object({held:z.boolean()}).parse(await check.json()).held;
+ }});
  return parsed;
 }
