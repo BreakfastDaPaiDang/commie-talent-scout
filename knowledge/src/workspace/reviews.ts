@@ -1,4 +1,5 @@
 import { canonical, KnowledgeError, uid } from "../types.ts";
+import {requireVotingRights} from '../types.ts';
 import type { KnowledgeBranch, KnowledgeMerge, KnowledgeDiff } from "../../../app/shared/knowledge.ts";
 import type { ServiceContext } from './context.ts';
 import { runCommand } from './command.ts';
@@ -107,6 +108,7 @@ export async function approveMerge(context: ServiceContext, input: unknown) {
     if (m.voting_closed) throw new KnowledgeError(409, 'REVIEW_DEADLINE_PASSED', '提交审核已满七天，本轮投票已截止');
     const actor = context.actor;
     if ('kind' in actor || !actor.membership_id) throw new KnowledgeError(403, 'FORMAL_MEMBER_REQUIRED', '需要当前正式成员身份');
+    await requireVotingRights(actor);
     const statements = m.approved_by_me ? [] : [context.stmt('INSERT INTO kw_approvals VALUES(?,?,?,?,?,?,?)', m.id, m.head_id, actor.id, actor.name, actor.membership_id, actor.verified_at, at)],
       count = m.approval_count + (m.approved_by_me ? 0 : 1);
     let pending: string | null = null;

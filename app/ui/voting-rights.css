@@ -1,0 +1,10 @@
+.voting-overview,.voting-progress{min-width:0}
+.voting-overview{margin:12px 0 22px;padding:16px;border:1px solid var(--line,#8886);border-radius:8px}
+.voting-overview h2,.voting-overview h3,.voting-progress h3{margin:0 0 .4rem}
+.voting-overview p,.voting-progress p{margin:.35rem 0 .7rem;line-height:1.55}
+.voting-domains{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin:14px 0}
+.voting-domains section{border-top:1px solid var(--line,#8886);padding-top:10px}
+.voting-overview summary,.voting-evidence summary{cursor:pointer;padding:6px 0}
+.voting-evidence ul{padding-inline-start:1.3rem;max-height:16rem;overflow:auto}
+.voting-evidence li{margin:.55rem 0;overflow-wrap:anywhere}
+.voting-evidence small{display:block}

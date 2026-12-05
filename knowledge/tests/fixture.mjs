@@ -13,7 +13,7 @@ export function fixture({through}={}){
  // Queue like the single D1 primary; a failing statement rolls back the whole batch.
  let queue=Promise.resolve();const db={prepare:sql=>wrap(sql),batch(statements){const run=queue.then(async()=>{sqlite.exec('BEGIN');try{const result=[];for(const s of statements)result.push(await s.run());sqlite.exec('COMMIT');return result;}catch(e){sqlite.exec('ROLLBACK');throw e;}});queue=run.catch(()=>{});return run;}};
  let time='2026-11-12T04:00:00.000Z';
- const actors=Array.from({length:4},(_,i)=>({id:randomUUID(),name:'虚构社员'+i,username:'fixture'+i,role:i?'member':'admin',eligible:true,membership_id:randomUUID(),membership_name:'虚构社员档案'+i,verified_at:time,environment:'staging'}));
+ const actors=Array.from({length:4},(_,i)=>({id:randomUUID(),name:'虚构社员'+i,username:'fixture'+i,role:i?'member':'admin',hasVotingRights:async()=>true,eligible:true,membership_id:randomUUID(),membership_name:'虚构社员档案'+i,verified_at:time,environment:'staging'}));
  const services=actors.map(a=>new Knowledge(db,a,()=>time));
  return {sqlite,db,actors,services,clock:()=>time,advance:ms=>{time=new Date(Date.parse(time)+ms).toISOString();},close:()=>sqlite.close()};
 }

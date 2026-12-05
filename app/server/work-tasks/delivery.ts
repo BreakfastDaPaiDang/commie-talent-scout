@@ -83,6 +83,7 @@ export async function completeTask(context: ServiceContext, input: unknown) {
       }, {
         status: 'completed',
         owner_id: task.owner_id,
+        priority: task.priority, archive_id: task.archive_id, title: task.title,
         result_kind: a.result_kind,
         result_text: a.result_text,
         reference_count: a.references.length,

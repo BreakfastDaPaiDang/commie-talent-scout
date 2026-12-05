@@ -4,6 +4,8 @@ import { command, requestId, type Source } from './commands.ts';
 import { Failure, now, uid, type Actor, type Env } from './types.ts';
 import { planArchiveEffects, preparePersonnelTask } from '../rules/archive-lifecycle.ts';
 import { TagState } from './tag-state.ts';
+import {hasVotingRights} from './voting.ts';
+import {memberArchiveSql} from '../rules/person-identity.ts';
 export const recognitionReadInput = z.object({
   archive_id: z.uuid()
 }).strict();
@@ -28,7 +30,7 @@ type Round = {
   task_id: string | null;
   legacy: number;
 };
-const eligibleSql = "SELECT a.id FROM archives a JOIN members m ON m.id=a.linked_account_id WHERE a.linked_account_id=? AND a.type='person' AND a.person_role='member' AND a.closed=0 AND a.deleted=0 AND m.frozen=0 AND m.identity_kind='human'";
+const eligibleSql = `SELECT a.id FROM archives a JOIN members m ON m.id=a.linked_account_id WHERE a.linked_account_id=? AND ${memberArchiveSql()} AND a.closed=0 AND a.deleted=0 AND m.frozen=0 AND m.identity_kind='human'`;
 export class PersonnelRecognition {
   constructor(readonly env: Env, readonly actor: Actor, readonly source: Source) {}
   stmt(sql: string, ...args: unknown[]) {
@@ -48,6 +50,7 @@ export class PersonnelRecognition {
     const [member, round] = await Promise.all([this.identity(), this.round(a.archive_id)]),
       month = recognitionMonth(now());
     const used = member ? await this.stmt('SELECT count(*) n FROM personnel_recognitions WHERE member_archive_id=? AND month=?', member.id, month).first<number>('n') : 0;
+    const eligible = !!member && await hasVotingRights(this.env,this.actor);
     const votes = round ? (await this.stmt(`
       SELECT v.id,v.member_archive_id,m.name,m.version member_archive_version,
         account.id avatar_account_id,account.version avatar_account_version,
@@ -83,12 +86,12 @@ export class PersonnelRecognition {
         used: used ?? 0,
         remaining: Math.max(0, 2 - (used ?? 0))
       },
-      eligible: !!member,
+      eligible,
       round,
       round_number: round ? round.state === 'closed' ? round.number + 1 : round.number : 1,
       count: round?.state === 'closed' ? 0 : active.length,
       required: 3,
-      can_recognize: !!member && available && collecting && (used ?? 0) < 2 && (!mine || round?.state === 'closed'),
+      can_recognize: eligible && available && collecting && (used ?? 0) < 2 && (!mine || round?.state === 'closed'),
       mine: round?.state === 'closed' ? null : mine ?? null,
       votes,
       task_id: round?.task_id ?? null
@@ -103,6 +106,7 @@ export class PersonnelRecognition {
     }, async () => {
       const member = await this.identity();
       if (!member) throw new Failure(403, 'FORMAL_MEMBER_REQUIRED', '仅绑定正式社员档案的有效个人账号可以认可，管理员遵循同一规则');
+      if (!await hasVotingRights(this.env,this.actor)) throw new Failure(403,'ACTIVE_VOTE_REQUIRED','当前尚未取得投票权，可到统计页查看贡献和差额');
       const archives = new Archives(this.env, this.actor, this.source),
         archive = await archives.get(a.archive_id, undefined, true);
       if (archive.type !== 'person' || ['人事审核', '已加入待对接', '已入伙'].includes(archive.status)) throw new Failure(409, 'PERSONNEL_STAGE_CHANGED', '该人物已进入审核或已加入，请查看现有任务');

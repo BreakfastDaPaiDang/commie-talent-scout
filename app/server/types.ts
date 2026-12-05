@@ -6,6 +6,7 @@ export type Env = {
   APP_ORIGIN: string;
   CATALOG?: Fetcher;
   CATALOG_ORIGIN?: string;
+  ACTIVE_VOTING_THRESHOLD?: string;
 };
 export type Actor = {
   /** Request-local, non-enumerable forwarding headers; never serialized or stored. */

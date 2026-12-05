@@ -41,7 +41,7 @@ test('both knowledge MCPs cite exact versions and preserve publication and branc
   const f = await connectedFixture();
   t.after(f.close);
   const origin = f.env.IDENTITY_ORIGIN;
-  const [author, ...voters] = [(await f.call('/api/identity')).body, ...f.k.actors.slice(1, 3)]
+  const [author, ...voters] = [await f.workspaceIdentity(), ...f.k.actors.slice(1, 3)]
     .map(actor => new KnowledgeWorkspace(f.k.db, actor));
   const mainMcp = await connectMcp(f);
   const knowledgeMcp = await connectMcp(f, true);
