@@ -42,6 +42,13 @@ async function open(cookie,width){
 }
 try{
   const member=await open(f.session,1440);
+  // The production CSP also applies while the client builds its PDF.
+  const headers=readFileSync('public/_headers','utf8');
+  const policy=headers.match(/Content-Security-Policy: (.+)/)[1].trim();
+  await member.route('**/statistics', async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,headers:{...response.headers(),'content-security-policy':policy}});
+  });
   await member.goto(base+'/tasks');
   await member.getByRole('link',{name:'贡献得分与投票权'}).click();
   await member.getByText('再得 3 分即可取得三项投票权。',{exact:false}).waitFor();
@@ -52,12 +59,24 @@ try{
     const o=await create('observations/create',{archive_id:(await a.json()).id,body:'已核对工作成果并补充来源。'});assert.equal(o.status(),200);
   }
   await member.getByRole('button',{name:'刷新统计'}).click();
-  await member.getByText('本月达标 · 持权',{exact:true}).waitFor();
+  await member.getByText('已持权',{exact:true}).waitFor();
+  await member.locator('.statistics-page').evaluate(el=>el.scrollTo(0,0));
+  await member.screenshot({path:output+'/overview-desktop.png'});
+  for(const width of [320,390]){
+    await member.setViewportSize({width,height:844});
+    assert.ok(await member.locator('.statistics-page').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await member.screenshot({path:output+'/overview-'+width+'.png'});
+  }
+  await member.setViewportSize({width:1440,height:900});
   const evidence=member.locator('.voting-evidence');
   await evidence.locator('summary').click();assert.equal(await evidence.getByRole('link').count(),3);
   const href=await evidence.getByRole('link').first().getAttribute('href');
   assert.ok(href.includes('&observation='));
   await member.screenshot({path:output+'/member.png'});
+  await member.locator('.wo-main').waitFor();
+  const download=member.waitForEvent('download');
+  await member.getByRole('button',{name:'导出当前页 PDF'}).click();
+  await (await download).saveAs(output+'/overview.pdf');
   await evidence.getByRole('link').first().click();await member.waitForURL(u=>u.searchParams.has('observation'));
   const manager=await open(session,390);
   await manager.goto(base+'/admin/members');

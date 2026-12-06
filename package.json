@@ -31,12 +31,15 @@
     "@modelcontextprotocol/server": "2.0.0",
     "agents": "0.22.0",
     "hono": "4.13.7",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
     "pdfjs-dist": "6.3.289",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "zod": "4.5.4"
   },
   "devDependencies": {
+    "@babel/parser": "8.0.4",
     "@cloudflare/workers-types": "5.20260907.1",
     "@types/jsdom": "30.0.0",
     "@types/node": "24.13.3",
@@ -47,7 +50,6 @@
     "tsx": "4.23.13",
     "typescript": "7.0.2",
     "vite": "8.2.2",
-    "wrangler": "4.129.1",
-    "@babel/parser": "8.0.4"
+    "wrangler": "4.129.1"
   }
 }
