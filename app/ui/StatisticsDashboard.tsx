@@ -1,6 +1,6 @@
 import {ScrollRegion} from './ScrollRegion';
-import type {WeeklyReportFormat} from '../shared/weekly-report';
-import React,{useEffect,useMemo,useState,type ReactNode} from 'react';
+import {shanghaiDate} from '../shared/statistics';
+import React,{useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {defaultComparison,ownFirst,defaultStatisticsQuery,type StatisticsQuery,type StatisticsResult} from '../shared/statistics';
 import './statistics.css';
 import './share-link.css';
@@ -8,13 +8,13 @@ import './share-link.css';
 const groupLabels={user:'成员',tag:'标签',type:'人物／组织'};
 const baseColors = ['#9b482f','#326a83','#58834c','#8662a1','#b38025','#287f79','#c0507a','#4c6fb0','#d07a30','#6f9b46','#7b5ba6','#b05555'];
 const colors=baseColors.map((color,index)=>`var(--chart-${index},${color})`);
-type Props = {load:(query:StatisticsQuery)=>Promise<StatisticsResult>;getLink?:()=>Promise<string>;renderCharts?:(trend:ReactNode,state:{archiveType:StatisticsQuery['archive_type'];revision:number;refresh:()=>void})=>ReactNode;initialData?:StatisticsResult;initialQuery?:StatisticsQuery;report?:boolean;exportWeekly?:(query:StatisticsQuery,format:WeeklyReportFormat,target:Window|null)=>Promise<void>};
+type Props = {load:(query:StatisticsQuery)=>Promise<StatisticsResult>;getLink?:()=>Promise<string>;renderOverview?:(revision:number)=>ReactNode;renderCharts?:(trend:ReactNode,state:{archiveType:StatisticsQuery['archive_type'];revision:number;refresh:()=>void})=>ReactNode;initialData?:StatisticsResult;initialQuery?:StatisticsQuery;report?:boolean};
 
-export function StatisticsDashboard({load,getLink,renderCharts,initialData,initialQuery,report=false,exportWeekly}:Props) {
+export function StatisticsDashboard({load,getLink,renderCharts,initialData,initialQuery,report=false,renderOverview}:Props) {
   const [query]=useState(initialQuery??defaultStatisticsQuery);
   const [data,setData]=useState<StatisticsResult|null>(initialData??null),[loading,setLoading]=useState(!initialData),[error,setError]=useState('');
   const [revision,setRevision]=useState(0),[selected,setSelected]=useState<string[]>(initialData?defaultComparison(initialData):[]),[cumulative,setCumulative]=useState(false),[hover,setHover]=useState<number|null>(null),[lineHover,setLineHover]=useState<string|null>(null),[copied,setCopied]=useState(false);
-  const [exportFormat,setExportFormat]=useState<WeeklyReportFormat>('pdf');
+  const page=useRef<HTMLElement>(null);
   const [exporting,setExporting]=useState(false),[exportError,setExportError]=useState('');
   useEffect(()=>{
     if(report)return;
@@ -35,7 +35,7 @@ export function StatisticsDashboard({load,getLink,renderCharts,initialData,initi
   const focusDay=hover===null?null:data?.dates[hover];
   function toggle(id:string){setLineHover(null);setSelected(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
   const memberName=(s:StatisticsResult['series'][number])=>!report&&s.archive_path?<a className="statistics-archive-link" href={s.archive_path}>{s.name}</a>:s.name;
-  const detailTables=data?<section className="statistics-all-members" aria-label="统计明细"><section className="statistics-details">
+  const detailTables=data?<section id="statistics-detail" className="statistics-all-members" aria-label="统计明细"><h2>统计明细</h2><section className="statistics-details">
 
         <ScrollRegion className="statistics-table-scroll" label="成员明细" rows="tbody tr" report={report}><table><thead><tr><th>对比</th><th>{groupLabels[query.group]}</th><th>记录数</th><th>占去重总数</th></tr></thead><tbody>{ownFirst(data).map(s=><tr key={s.id} className={s.id===data.viewer_id?'statistics-self':undefined}><td><input type="checkbox" aria-label={`对比 ${s.name}`} checked={selected.includes(s.id)} onChange={()=>toggle(s.id)}/></td><th scope="row">{memberName(s)}{s.id===data.viewer_id&&<small>我</small>}</th><td>{s.total}</td><td>{data.total?(100*s.total/data.total).toFixed(1):'0.0'}%</td></tr>)}</tbody></table></ScrollRegion>
         {!data.series.length&&<p className="statistics-empty">没有匹配的分组</p>}
@@ -43,7 +43,7 @@ export function StatisticsDashboard({load,getLink,renderCharts,initialData,initi
       {!!lines.length&&<details className="statistics-periods" open={report||undefined}><summary>查看逐期数据</summary><ScrollRegion className="statistics-table-scroll" label="逐期数据" rows="tbody tr" report={report}><table><thead><tr><th>周期起始日</th>{lines.map(s=><th key={s.id}>{memberName(s)}</th>)}</tr></thead><tbody>{data.dates.map((date,i)=><tr key={date}><th scope="row">{date}</th>{lines.map(s=><td key={s.id}>{s.points[i]}</td>)}</tr>)}</tbody></table></ScrollRegion></details>}
 </section>:null;
   const trend=data?<section className="statistics-trend" aria-label="提交趋势与明细">
-      <section className="statistics-chart-card" aria-label="提交趋势">
+      <section id="submission-trend" className="statistics-chart-card" aria-label="提交趋势">
         <header><div><h2>提交趋势</h2><p>{query.from} — {query.to}</p></div><div className="statistics-cumulative" role="group" aria-label="折线模式"><button type="button" aria-pressed={!cumulative} onClick={()=>setCumulative(false)}>新增</button><button type="button" aria-pressed={cumulative} onClick={()=>setCumulative(true)}>累计</button></div></header>
         {!data.total?<p className="statistics-empty">暂无观察记录</p>:<>
           {!lines.length?<p className="statistics-empty">请选择对比成员</p>:<>
@@ -59,15 +59,34 @@ export function StatisticsDashboard({load,getLink,renderCharts,initialData,initi
         </>}
       </section>
 {detailTables}</section>:<section className="statistics-trend" aria-label="提交趋势与明细"><h2>提交趋势</h2><p className="statistics-empty">{loading?'正在汇总…':'提交统计暂不可用'}</p></section>;
-  async function download(){if(!exportWeekly)return;setExporting(true);setExportError('');let target:Window|null=null;try{if(exportFormat==='pdf'){target=window.open('','_blank');if(!target)throw new Error('请允许打开周报窗口，再另存为 PDF');target.document.body.textContent='正在准备本周周报…';}await exportWeekly(query,exportFormat,target);}catch(e){target?.close();setExportError((e as Error).message);}finally{setExporting(false);}}
-  return <main className={`statistics-page ${renderCharts?'unified-statistics':''} ${report?'statistics-report':''}`}>
-    {!report&&<header className="statistics-heading"><div><h1>统计仪表盘</h1></div><div className="statistics-heading-actions">{exportWeekly&&<><select aria-label="周报格式" value={exportFormat} onChange={e=>setExportFormat(e.target.value as WeeklyReportFormat)} disabled={exporting}><option value="pdf">PDF</option><option value="json">JSON</option></select><button className="button primary" onClick={()=>void download()} disabled={exporting}>{exporting?'正在导出…':'导出本周周报'}</button></>}{getLink&&<button className="button quiet" type="button" onClick={copyLink}>{copied?'已复制':'复制链接'}</button>}<button className="button" onClick={()=>setRevision(v=>v+1)} disabled={loading}>刷新统计</button></div></header>}
+  async function download(){
+    if(!page.current || exporting)return;
+    setExporting(true);
+    setExportError('');
+    try{
+      const {downloadStatisticsPdf}=await import('./statistics-pdf');
+      await downloadStatisticsPdf(page.current);
+    }catch(e){
+      setExportError(e instanceof Error?e.message:'PDF 导出失败，请重试');
+    }finally{setExporting(false);}
+  }
+  const date=shanghaiDate();
+  return <main ref={page} className={`statistics-page ${renderCharts?'unified-statistics':''} ${report?'statistics-report':'statistics-current'}`}>
+    {!report&&<header className="statistics-heading"><h1>人事工作总览</h1><div className="statistics-heading-actions">
+      <time dateTime={date}>{date.slice(0,4)} 年 {Number(date.slice(5,7))} 月</time>
+      <button className="button primary" onClick={download} disabled={loading||exporting||!!error}>{exporting?'正在生成…':'导出当前页 PDF'}</button>
+    </div></header>}
     {exportError&&<p className="form-error" role="alert">{exportError}</p>}
     {loading&&<p role="status" className="statistics-empty">正在汇总提交记录…</p>}
     {error&&<div role="alert" className="statistics-empty"><p>{error}</p><button className="button" onClick={()=>setRevision(v=>v+1)}>重试</button></div>}
+    {!report&&renderOverview?.(revision)}
     {data&&<>
+      {!report&&<div className="observation-heading"><h2>观察概况</h2><small>{query.from} — {query.to}</small></div>}
       <section className="statistics-summary" aria-label="统计概览">{[[data.total,'观察记录'],[data.members,'提交成员'],[data.archives,'涉及档案'],[data.groups,'统计分组']].map(([value,label])=><div key={label}><strong>{Number(value).toLocaleString('zh-CN')}</strong><span>{label}</span></div>)}</section>
     </>}
+    {!report&&<div className="statistics-index"><nav aria-label="统计分节">
+      <a href="#entry-progress">入社进度</a><a href="#submission-trend">提交趋势</a><a href="#statistics-detail">统计明细</a>
+    </nav><div>{getLink&&<button type="button" onClick={copyLink}>{copied?'已复制':'复制链接'}</button>}<button type="button" onClick={()=>setRevision(v=>v+1)} disabled={loading}>刷新统计</button></div></div>}
     {renderCharts?renderCharts(trend,{archiveType:query.archive_type,revision,refresh:()=>setRevision(v=>v+1)}):trend}
 
   </main>;

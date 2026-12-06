@@ -36,7 +36,7 @@ export async function verifyDisplayModes({browser,page,context,base,taskId,archi
   await page.goto(base+'/?archive='+archiveId);await page.getByRole('button',{name:'编辑档案',exact:true}).click();
   await page.getByRole('dialog').getByRole('textbox',{name:'昵称',exact:true}).waitFor();await page.screenshot({path:out+'/'+mode+'-archive-editor-'+width+'.png',fullPage:true});
   await page.getByRole('dialog').locator('button').last().scrollIntoViewIfNeeded();await page.screenshot({path:out+'/'+mode+'-archive-editor-bottom-'+width+'.png',fullPage:true});await page.keyboard.press('Escape');
-  await page.goto(base+'/statistics');await page.getByRole('heading',{name:'统计仪表盘',exact:true}).waitFor();await check(mode);await page.screenshot({path:out+'/'+mode+'-statistics-'+width+'.png',fullPage:true});
+  await page.goto(base+'/statistics');await page.getByRole('heading',{name:'人事工作总览',exact:true}).waitFor();await check(mode);await page.screenshot({path:out+'/'+mode+'-statistics-'+width+'.png',fullPage:true});
   await page.goto(base+'/tools/resources');await page.getByRole('button',{name:'＋ 新建资源',exact:true}).click();
   const name='主题验收-'+mode+'-'+width;await page.getByLabel('资源名称',{exact:true}).fill(name);await page.getByLabel('说明',{exact:true}).fill('验证主题切换不影响真实表单保存。');await page.screenshot({path:out+'/'+mode+'-resource-editor-'+width+'.png',fullPage:true});await page.getByRole('button',{name:'保存',exact:true}).click();await page.getByRole('dialog').waitFor({state:'detached'});assert.equal(sqlite.prepare('SELECT count(*) n FROM work_overview_resources WHERE name=?').get(name).n,1);
   await page.reload();await page.getByRole('heading',{name:'资源工具',exact:true}).waitFor();await check(mode);

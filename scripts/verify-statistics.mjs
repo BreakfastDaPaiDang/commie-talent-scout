@@ -31,10 +31,11 @@ try {
   const context=await browser.newContext({viewport:{width:1440,height:1000},timezoneId:'America/Los_Angeles'});
   const [name,...value]=v.sessionCookie.split('=');await context.addCookies([{name,value:value.join('='),url:v.base}]);
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(v.base+'/statistics');await page.getByRole('heading',{name:'统计仪表盘',exact:true}).waitFor();
+  await page.goto(v.base+'/statistics');await page.getByRole('heading',{name:'人事工作总览',exact:true}).waitFor();
   await page.locator('.statistics-summary').waitFor();
-  await page.getByRole('button',{name:'标签优先',exact:true}).click();await page.locator('.statistics-summary').waitFor();
-  await page.getByLabel('搜索分组',{exact:true}).fill('统计验收'+suffix);await page.getByRole('button',{name:'应用筛选',exact:true}).click();
+  const url=new URL('/statistics',v.base);
+  url.search=new URLSearchParams(tagged.query).toString();
+  await page.goto(url.href);
   await page.waitForFunction(()=>document.querySelector('.statistics-summary strong')?.textContent==='3');
   assert.equal(await page.locator('.statistics-details tbody tr').count(),2);
   await page.getByRole('button',{name:'累计',exact:true}).click();
@@ -49,16 +50,16 @@ try {
     assert.equal(overlap,false,`navigation overlap at ${width}`);
     await page.screenshot({path:`${out}/dashboard-${width}.png`});
   }
-  await page.getByLabel('时间粒度',{exact:true}).selectOption('week');await page.getByRole('button',{name:'应用筛选',exact:true}).click();await page.locator('.statistics-summary').waitFor();
-  await page.getByText('查看逐期数据',{exact:true}).click();assert.ok(await page.locator('.statistics-periods tbody tr').count()<=6);
-  await page.getByLabel('搜索分组',{exact:true}).fill('没有这样的分组'+suffix);await page.getByRole('button',{name:'应用筛选',exact:true}).click();await page.getByText('没有匹配的分组',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('时间粒度',{exact:true}).count(),0);
+  url.searchParams.set('search','没有这样的分组'+suffix);
+  await page.goto(url.href);await page.getByText('没有匹配的分组',{exact:true}).waitFor();
   await page.screenshot({path:out+'/empty-mobile.png'});
   await page.route('**/api/statistics?**',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{message:'验收网络失败'}})}));
   await page.getByRole('button',{name:'刷新统计',exact:true}).click();await page.getByRole('alert').filter({hasText:'验收网络失败'}).waitFor();
   assert.equal(await page.locator('.statistics-summary').count(),0);
   await page.unroute('**/api/statistics?**');await page.getByRole('button',{name:'重试',exact:true}).click();await page.getByText('没有匹配的分组',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
-  checks.push('desktop/mobile navigation, cumulative counts, weekly axis, empty results, retry and no stale statistics on failure');
+  checks.push('desktop/mobile navigation, cumulative counts, current snapshot, empty results, retry and no stale statistics on failure');
   writeFileSync(out+'/report.json',JSON.stringify({checks,errors},null,2));
 } finally {
   if(browser)await browser.close();
