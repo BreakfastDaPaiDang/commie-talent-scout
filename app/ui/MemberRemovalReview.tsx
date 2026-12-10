@@ -54,7 +54,7 @@ export function RemovalReviewFields({name, observations, selected, reason, disab
 }) {
   const evidence = observations.find(observation => observation.id === selected);
   return <>
-    <p>为 <strong>{name}</strong> 提议清退复核。首份提议起 30 天内集齐三名活跃社员的提议后，将发起复核任务，由执委会裁决。</p>
+    <p>对象为 <strong>{name}</strong>。首票起 30 天内满三票即发起复核，由执委会裁决。</p>
     <label>观察依据<select required disabled={disabled} value={selected} onChange={event => select(event.target.value)}>
       <option value="">请选择一条观察</option>
       {observations.map(o => <option key={o.id} value={o.id}>{o.author_name} · {o.body.slice(0, 45) || '图片观察'}</option>)}
@@ -64,6 +64,6 @@ export function RemovalReviewFields({name, observations, selected, reason, disab
       <p>{evidence.body ? evidence.body.slice(0, 360) + (evidence.body.length > 360 ? '…' : '') : '图片观察'}</p>
     </blockquote>}
     <label>提议理由<textarea required rows={4} maxLength={2000} disabled={disabled} value={reason}
-      onChange={event => setReason(event.target.value)} placeholder="说明观察中的事实，以及为什么需要复核" /></label>
+      onChange={event => setReason(event.target.value)} /></label>
   </>;
 }

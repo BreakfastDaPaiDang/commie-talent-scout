@@ -1,8 +1,8 @@
 export const removalReviewRule = 'member.removal_review';
 export const removalReviewResult = 'removal_review_decided';
 export const removalReviewRequired = 3;
-export const removalReviewPurpose = '核实关于这位社员的三份清退复核提议。请查阅所附观察记录，联系本人了解情况，将核实结果提交执委会。清退决定由执委会裁决。';
-export const removalReviewDelivery = '写明已核实的事实、本人回应或联系情况，并记录执委会的裁决及相应处理结果。请将结果登记为关联档案中的观察，并在交付时引用。尚待裁决时，请先记录进展，保持任务开启。';
+export const removalReviewPurpose = '核对三份提议依据，联系本人，将核实情况报执委会裁决。';
+export const removalReviewDelivery = '在档案观察中记录核实的事实、本人回应或联系情况、执委会裁决及处理结果，交付时引用。待裁决时先在任务中记录进展。';
 
 export type RemovalReviewProposal = {
   id: string;

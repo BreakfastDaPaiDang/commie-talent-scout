@@ -7,6 +7,7 @@ import { Avatar } from "../Avatar";
 import { ActivityComment, ActivityCommentEntry, ActivityComposer, ActivityEvent, ActivityHeading, ActivityTimeline } from "../../ui/ActivityTimeline";
 import { RecordBody } from "../../ui/Workspace";
 import { type ArchivePreview, type Task } from '../../shared/work-tasks';
+import type { RemovalReviewDetails } from '../../shared/member-removal-review';
 import { displayDate } from './presentation';
 export const taskUi = {
   member: '\u6210\u5458',
@@ -184,11 +185,13 @@ export function TaskCommentItem({
 export function TaskHistory({
   task,
   actor,
-  onOpenArchive
+  onOpenArchive,
+  onRemovalReview
 }: {
   task: Task;
   actor: Member;
   onOpenArchive: (archive: ArchivePreview, taskId: string, observationId?: string, contentVersion?: number) => void;
+  onRemovalReview: (review: RemovalReviewDetails | null) => void;
 }) {
   const [events, setEvents] = useState<TaskEvent[]>([]),
     [comments, setComments] = useState<TaskComment[]>([]),
@@ -214,10 +217,12 @@ export function TaskHistory({
         comments: TaskComment[];
         events_next_cursor?: string | null;
         comments_next_cursor?: string | null;
+        member_removal_review?: RemovalReviewDetails;
       }>('/work-tasks/' + task.id);
       if (sequence !== loadSequence.current) return;
       setEvents(r.events ?? []);
       setComments(r.comments ?? []);
+      onRemovalReview(r.member_removal_review ?? null);
       setCursors({
         comments: r.comments_next_cursor ?? null,
         events: r.events_next_cursor ?? null

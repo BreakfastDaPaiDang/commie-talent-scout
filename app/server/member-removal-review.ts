@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {isMemberArchive} from '../rules/archive-states.ts';
+import {memberArchiveSql} from '../rules/person-identity.ts';
 import {
   removalReviewDelivery, removalReviewPurpose, removalReviewRequired, removalReviewRule,
   type RemovalReviewDetails, type RemovalReviewSummary
@@ -142,14 +143,14 @@ export class MemberRemovalReview {
     const count = (current?.count ?? 0) + 1;
     const id = uid(), key = uid(), taskId = count === removalReviewRequired ? uid() : null;
     const statements = [
-      archives.guard(archive_id, archive.version, key),
       this.stmt(`INSERT INTO mutation_guards VALUES(?,CASE WHEN
-        EXISTS(${votingMemberSql} AND a.id=?) AND EXISTS(${currentEvidence})
+        EXISTS(SELECT 1 FROM archives a WHERE a.id=? AND ${memberArchiveSql()} AND a.closed=0 AND a.deleted=0)
+        AND EXISTS(${votingMemberSql} AND a.id=?) AND EXISTS(${currentEvidence})
         AND (SELECT id FROM member_removal_review_rounds WHERE archive_id=? ORDER BY number DESC LIMIT 1) IS ?
         AND (SELECT count(*) FROM member_removal_review_proposals WHERE round_id=?)=?
         AND (SELECT t.status FROM member_removal_review_rounds r JOIN work_tasks t ON t.id=r.task_id WHERE r.id=?) IS ?
         THEN 1 ELSE 0 END)`,
-        key + ':proposal', this.actor.id, voter, observation_id, archive_id, content_version,
+        key, archive_id, this.actor.id, voter, observation_id, archive_id, content_version,
         archive_id, latest?.id ?? null, latest?.id ?? null, latest?.count ?? 0, latest?.id ?? null, latest?.task_status ?? null)
     ];
     if (!current) statements.push(this.stmt(
@@ -173,7 +174,7 @@ export class MemberRemovalReview {
         VALUES(?,?,?,'system','task.created',?,?)`, uid(), taskId, this.actor.id,
         JSON.stringify({archive_id, status: 'open', round_number: roundNumber}), at));
     }
-    statements.push(this.stmt('DELETE FROM mutation_guards WHERE id IN (?,?)', key, key + ':proposal'));
+    statements.push(this.stmt('DELETE FROM mutation_guards WHERE id=?', key));
     return {
       statements, result: {
         id, archive_id, round_number: roundNumber, expires_at: expires, count,
