@@ -1,4 +1,6 @@
-import {ComposerRecognitionOption,RecognitionSummary,RecognitionIdentity} from '../../../app/ui/PersonnelRecognition';
+import {ComposerRecognitionOption,RecognitionSummary,RecognitionIdentity,RecognitionStartButton,RecognitionConfirmation} from '../../../app/ui/PersonnelRecognition';
+import {ObservationEvidenceSelect} from '../../../app/ui/ObservationEvidenceSelect';
+import {Modal,ModalActions} from '../../../app/ui/Modal';
 import {MemberRemovalReviewPreview} from './MemberRemovalReviewPreview.jsx';
 import {archivePrimaryAction} from '../../../app/rules/archive-states';
 import {RelatedTasksFrame,DetailActions} from '../../../app/ui/TaskBook';
@@ -110,15 +112,18 @@ export function Updates({w}){return <section className="updates-list"><p classNa
 export function Detail({ w }) {
   const [materialPane,setMaterialPane]=useState(false),[materialCounts,setMaterialCounts]=useState({});
   const [recognitionOption,setRecognitionOption]=useState(false);
+  const [recognitionEvidence,setRecognitionEvidence]=useState(null);
   const { entity, locked, actor, memberName } = w,
     textarea = useRef(null),
     scroll = useRef(null),
     work = isWorkState(entity.type, entity.state),
     owners = entity.owners[entity.state] ?? [];
-  const recognitionPreview=entity.type==='person' && entity.state!=='已入伙' && new URLSearchParams(location.search).has('personnel-recognition');
-  const removalPreview=entity.type==='person' && entity.state==='已入伙' && new URLSearchParams(location.search).has('member-removal-review');
+  const previewParams=new URLSearchParams(location.search);
+  const recognitionPreview=entity.type==='person' && entity.state!=='已入伙' && previewParams.has('personnel-recognition');
+  const removalPreview=entity.type==='person' && entity.state==='已入伙' && previewParams.has('member-removal-review');
   const recognized=w.recognitions[entity.id];
-  const demoEvidence=entity.id==='p2' ? entity.records.find(record=>record.id==='r3') : null;
+  const demoEvidence=entity.id==='p2' && previewParams.get('personnel-recognition')!=='empty'
+    ? entity.records.find(record=>record.id==='r3') : null;
   const demoVoter=demoEvidence && w.members.find(member=>member.id===demoEvidence.author);
   const recognitionVotes=[
     demoVoter && {id:demoEvidence.id,name:demoVoter.name,avatarSrc:demoVoter.avatar},
@@ -128,8 +133,12 @@ export function Detail({ w }) {
   const activeVoters=recognitionVotes.filter(vote=>visibleEvidence(vote.id));
   const canRecognize=recognitionPreview && !locked && !recognized && !['人事审核','已加入待对接'].includes(entity.state);
   const primaryAction=!recognitionPreview && archivePrimaryAction({type:entity.type,status:entity.state,closed:locked});
+  const evidenceOptions=recognitionEvidence===null ? [] : entity.records.filter(record=>!record.deleted).map(record=>({
+    id:record.id,author_name:memberName(record.author),body:record.body,content_version:record.versions.length
+  }));
+  const selectedEvidence=evidenceOptions.find(evidence=>evidence.id===recognitionEvidence);
   useEffect(()=>{setMaterialPane(false);},[entity.id]);
-  useEffect(()=>{setRecognitionOption(false);},[entity.id,w.actorId]);
+  useEffect(()=>{setRecognitionOption(false);setRecognitionEvidence(null);},[entity.id,w.actorId]);
   useEffect(()=>{
     const tokens=w.unreadItems(entity).map(item=>itemKey(entity.id,item));let done=false;
     const opened=()=>{if(done||document.visibilityState!=='visible'||document.querySelector('dialog[open],[role="dialog"]')||!scroll.current?.getClientRects().length)return;done=true;w.markArchiveSeen(tokens);};
@@ -190,7 +199,8 @@ export function Detail({ w }) {
 
 </>}/>
           <ArchiveLifecycleNotice deleted={false} closed={locked} onReopen={()=>w.setDialog({type:'state',mode:'reopen',nextState:entity.lastOpenState??'视奸观察'})}/>
-          {recognitionPreview&&<RecognitionSummary key={entity.id} count={activeVoters.length} voters={activeVoters} showEmpty={!locked}>
+          {recognitionPreview&&<RecognitionSummary key={entity.id} count={activeVoters.length} voters={activeVoters} showEmpty={!locked}
+            action={canRecognize&&activeVoters.length===0&&<RecognitionStartButton onClick={()=>setRecognitionEvidence('')} />}>
             {recognitionVotes.length>0&&<ul className="recognition-votes">{recognitionVotes.map(vote=><li key={vote.id}>
               <RecognitionIdentity name={vote.name} avatarSrc={vote.avatarSrc} />{evidenceLink(vote.id)}
             </li>)}</ul>}
@@ -340,6 +350,15 @@ export function Detail({ w }) {
             })}
           </section>
           </div>
+          {recognitionEvidence!==null&&<Modal title="认可此人" onClose={()=>setRecognitionEvidence(null)}>
+            <div className="manage-form"><ObservationEvidenceSelect observations={evidenceOptions} selected={recognitionEvidence} onSelect={setRecognitionEvidence}/></div>
+            {selectedEvidence&&<RecognitionConfirmation name={entity.name} version={selectedEvidence.content_version} remaining={2} limit={2}
+              excerpt={selectedEvidence.body.slice(0,600)||'图片观察'}/>}
+            <ModalActions><button className="button primary" disabled={!selectedEvidence} onClick={()=>{
+              w.recognizeObservation(selectedEvidence.id);
+              setRecognitionEvidence(null);
+            }}>确认认可</button></ModalActions>
+          </Modal>}
     </DetailFrame>
   );
 }

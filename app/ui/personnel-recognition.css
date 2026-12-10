@@ -106,6 +106,7 @@
   .recognition-bar { padding-inline: 11px; }
   .recognition-people { flex-basis: 100%; padding: 0 0 3px; border-inline-start: 0; }
   .recognition-actions { margin-inline-start: 0; }
+  .recognition-actions:has(.recognition-start) { margin-inline-start: auto; }
 }
 
 .recognition-confirmation blockquote { margin:16px 0; padding:12px 16px; border-left:3px solid var(--accent,#f52f29); background:var(--wash); color:var(--ink); white-space:pre-wrap; overflow-wrap:anywhere; max-height:180px; overflow:auto; }

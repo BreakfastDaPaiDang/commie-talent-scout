@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import {RemovalReviewPanel, RemovalReviewFields} from '../../../app/ui/MemberRemovalReview';
+import {ObservationEvidenceSelect} from '../../../app/ui/ObservationEvidenceSelect';
 import {Modal, ModalActions} from '../../../app/ui/Modal';
 import {removalReviewRequired} from '../../../app/shared/member-removal-review';
 
@@ -28,7 +29,9 @@ export function MemberRemovalReviewPreview({entity, actor, memberName}) {
     <RemovalReviewPanel summary={summary} onPropose={() => setOpen(true)} onRetry={() => {}} />
     {open && <Modal title="提议清退复核" onClose={() => setOpen(false)}>
       <form className="manage-form modal-form" onSubmit={submit}>
-        <RemovalReviewFields name={entity.name} observations={options} selected={selected} select={select} reason={reason} setReason={setReason} />
+        <RemovalReviewFields name={entity.name} evidence={options.find(observation => observation.id === selected)} reason={reason} setReason={setReason}>
+          <ObservationEvidenceSelect observations={options} selected={selected} onSelect={select} />
+        </RemovalReviewFields>
         <ModalActions><button className="button primary" disabled={!selected || !reason.trim()}>提交提议</button></ModalActions>
       </form>
     </Modal>}

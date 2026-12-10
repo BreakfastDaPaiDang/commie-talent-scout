@@ -58,20 +58,33 @@ try{
  await api('/archive-tags/update',{archive_id:a.id,expected_version:current.archive.version,changes:[{tag_id:tag.id,action:'add'}],request_id:uuid()});
  const input={archive_id:a.id,round_number:1,observation_id:o.id,content_version:1,request_id:uuid()};
  await page.goto(base+'/?archive='+a.id);await page.getByRole('button',{name:'认可此人',exact:true}).waitFor();
- await page.getByRole('region',{name:'人员认可',exact:true}).getByText('0/3 人',{exact:true}).waitFor();
+ const summary=page.getByRole('region',{name:'人员认可',exact:true});
+ const start=summary.getByRole('button',{name:'进行认可',exact:true});
+ await summary.getByText('0/3 人',{exact:true}).waitFor();
+ await start.waitFor();
  await page.screenshot({path:out+'/recognition-zero-1440.png',animations:'disabled'});
  const contrastChecks=[];
- for(const width of [1440,390,320]){await page.setViewportSize({width,height:width<600?844:1000});await page.getByRole('button',{name:'认可此人',exact:true}).click();const dialog=page.getByRole('dialog',{name:'认可此人',exact:true});await dialog.waitFor();await dialog.getByText('本月剩余 2/2 份',{exact:false}).waitFor();
+ for(const width of [1440,390,320]){
+  await page.setViewportSize({width,height:width<600?844:1000});
+  if(width===390)await page.screenshot({path:out+'/recognition-zero-390.png',animations:'disabled'});
+  await (width===1440?page.getByRole('button',{name:'认可此人',exact:true}):start).click();
+  const dialog=page.getByRole('dialog',{name:'认可此人',exact:true});
+  await dialog.waitFor();
+  if(width!==1440){
+   assert.equal(await dialog.getByRole('button',{name:'确认认可',exact:true}).isDisabled(),true);
+   await dialog.getByLabel('观察依据').selectOption(o.id);
+  }
+  await dialog.getByText('本月剩余 2/2 份',{exact:false}).waitFor();
   for(const theme of ['light','night']){await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);assert.equal(await dialog.evaluate(el=>el.scrollWidth>el.clientWidth+1),false);const contrast=await contrastRatio(dialog.locator('blockquote'));assert.ok(contrast>=4.5,`${theme} ${width}px evidence contrast ${contrast}`);contrastChecks.push({theme,width,contrast});await dialog.screenshot({path:`${out}/confirm-${width}-${theme}.png`});}
   await page.evaluate(()=>document.documentElement.dataset.theme='light');await dialog.screenshot({path:`${out}/confirm-${width}.png`});if(width!==320)await dialog.getByRole('button',{name:'关闭'}).click();}
  await page.getByRole('dialog',{name:'认可此人',exact:true}).getByRole('button',{name:'确认认可',exact:true}).click();
  await page.getByRole('dialog',{name:'认可此人',exact:true}).waitFor({state:'detached'});
- const summary=page.getByRole('region',{name:'人员认可',exact:true});
  const bar=summary.locator('.recognition-bar'),records=summary.locator('.recognition-votes');
  const toggle=summary.locator('.recognition-disclosure');
  const people=summary.getByRole('list',{name:'认可成员',exact:true});
  const reviewLink=summary.getByRole('link',{name:'已发起审核',exact:true});
  await summary.getByText('1/3 人',{exact:true}).waitFor();
+ assert.equal(await start.count(),0);
  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
  assert.equal(await records.isVisible(),false);
  assert.doesNotMatch(await summary.innerText(),/本月剩余|三名社员/);

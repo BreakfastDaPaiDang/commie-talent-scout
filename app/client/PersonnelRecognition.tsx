@@ -3,9 +3,11 @@ import { api } from './api';
 import { Modal, ModalActions } from './Modal';
 import { PageError } from './ConnectionPages';
 import { avatarUrl } from './AvatarEditor';
-import { RecognitionSummary, RecognitionIdentity, RecognitionButton, RecognitionConfirmation } from '../ui/PersonnelRecognition';
+import { RecognitionSummary, RecognitionIdentity, RecognitionButton, RecognitionConfirmation, RecognitionStartButton } from '../ui/PersonnelRecognition';
 import type { Archive } from '../shared/archives';
 import type { Observation } from '../server/observations';
+import { ObservationEvidencePicker } from './ObservationEvidencePicker';
+import { ImageGallery } from './Images';
 type Vote = {
   id: string;
   name: string;
@@ -52,6 +54,7 @@ export function PersonnelRecognitionScope({
 }) {
   const [summary, setSummary] = useState<Summary | null>(null),
     [selected, setSelected] = useState<Observation | null>(null),
+    [choosing, setChoosing] = useState(false),
     [withdrawing, setWithdrawing] = useState(false),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
@@ -70,7 +73,7 @@ export function PersonnelRecognitionScope({
       stopped = true;
     };
   }, [archive.id, archive.version, retry]);
-  const select = (observation: Observation) => {
+  const select = (observation: Observation | null) => {
     setSelected(observation);
     setWithdrawing(false);
     setRequestId(crypto.randomUUID());
@@ -92,6 +95,7 @@ export function PersonnelRecognitionScope({
         request_id: requestId
       });
       setSelected(null);
+      setChoosing(false);
       setWithdrawing(false);
       onChanged();
     } catch (e) {
@@ -117,7 +121,9 @@ export function PersonnelRecognitionScope({
   }}>{archive.type === 'person' && archive.person_role !== 'member' && !archive.deleted && <>
     <PageError error={!selected && !withdrawing ? error : ''} retry={() => setRetry(n => n + 1)} />
     {summary && <RecognitionSummary count={summary.count} required={summary.required} previousRound={summary.round?.state === 'closed'} showEmpty={!summary.round && !archive.closed}
-      voters={votes.filter(v => !v.withdrawn_at && !v.evidence_deleted)} reviewTask={reviewTask}>
+      voters={votes.filter(v => !v.withdrawn_at && !v.evidence_deleted)} reviewTask={reviewTask}
+      action={summary.can_recognize && summary.count === 0 && summary.round?.state !== 'closed' &&
+        <RecognitionStartButton onClick={() => setChoosing(true)} />}>
       {votes.length > 0 && <ul className="recognition-votes">{votes.map(v => <li key={v.id}>
         <RecognitionIdentity name={v.name} avatarSrc={v.avatarSrc} avatarFallbackSrc={v.avatarFallbackSrc} />
         {v.evidence_deleted ? <span className="recognition-vote-state">依据已删除</span> :
@@ -132,15 +138,23 @@ export function PersonnelRecognitionScope({
       </li>)}</ul>}
     </RecognitionSummary>}
 
- </>}{children}{(selected || withdrawing) && summary && <Modal title={withdrawing ? '撤回人员认可' : '认可此人'} busy={busy} onClose={() => {
+ </>}{children}{(selected || withdrawing || choosing) && summary && <Modal title={withdrawing ? '撤回人员认可' : '认可此人'} busy={busy} onClose={() => {
       setSelected(null);
+      setChoosing(false);
       setWithdrawing(false);
       setError('');
-    }}>{withdrawing ? <p>撤回对 {archive.name} 的认可。本月额度不退回，本轮不能再次认可；已经发起的审核任务会保留并通知负责人。</p> : selected && <RecognitionConfirmation name={archive.name} version={selected.content_version} remaining={summary.quota.remaining} limit={summary.quota.limit} excerpt={selected.body.slice(0, 600)} />}<PageError error={error} retry={() => {
+    }}>{choosing && <div className="manage-form">
+      <ObservationEvidencePicker archiveId={archive.id} selected={selected} onSelect={select} disabled={busy} />
+    </div>}
+    {withdrawing ? <p>撤回对 {archive.name} 的认可。本月额度不退回，本轮不能再次认可；已经发起的审核任务会保留并通知负责人。</p> : selected && <>
+      <RecognitionConfirmation name={archive.name} version={selected.content_version} remaining={summary.quota.remaining} limit={summary.quota.limit} excerpt={selected.body.slice(0, 600) || '图片观察'} />
+      {choosing && <ImageGallery images={selected.attachments} />}
+    </>}<PageError error={error} retry={() => {
         setSelected(null);
+        setChoosing(false);
         setWithdrawing(false);
         onChanged();
-      }} retryLabel="重新读取后核对" /><ModalActions><button className="button primary" disabled={busy || !withdrawing && !summary.can_recognize} onClick={() => void submit()}>{busy ? '正在提交…' : withdrawing ? '确认撤回' : '确认认可'}</button></ModalActions></Modal>}</RecognitionContext.Provider>;
+      }} retryLabel="重新读取后核对" /><ModalActions><button className="button primary" disabled={busy || !withdrawing && (!selected || !summary.can_recognize)} onClick={() => void submit()}>{busy ? '正在提交…' : withdrawing ? '确认撤回' : '确认认可'}</button></ModalActions></Modal>}</RecognitionContext.Provider>;
 }
 export function useRecognitionRound() {
   const summary = useContext(RecognitionContext)?.summary;

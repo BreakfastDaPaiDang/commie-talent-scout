@@ -2,6 +2,8 @@
 
 2026-12-11（#183）。社员档案复用外部人物的 `RecognitionSummary`，在资料下方、关联任务和观察上方显示「清退提案」和票数，零票时显示 0/3。有投票权的成员点击「提议清退」打开表单。复核任务在目的与交付要求后展示三份依据。原型使用 `?member-removal-review=1` 演示。外部人物档案的人员认可栏也显示初始 0/3。真实 HTTP/MCP 和桌面、手机验收运行 `scripts/verify-member-removal-review.mjs`。
 
+外部人物认可条在 0/3 且当前成员可以认可时显示「进行认可」。在原确认框内选择观察后提交，复用现有认可权限和计票。原型使用 `?personnel-recognition=empty` 演示，真实接口和手机验收运行 `scripts/verify-personnel-recognition.mjs`。
+
 2026-12-07（#182 后续）：统计页按确认稿分为个人投票权、全组工作、观察概况和详细统计。月份只读，正式站与原型共用页面。导出当前页 PDF 直接使用当前数据、筛选和展开状态，在浏览器本地分页下载。验收见 `scripts/verify-active-voting.mjs` 和 `scripts/verify-work-overview.mjs`。
 
 #178：历史正式社员补录位于右上角账号菜单。真实页面与 `?member-backfill` 原型使用同一个表单。在普通账号会话验证菜单、提交、刷新及窄屏。

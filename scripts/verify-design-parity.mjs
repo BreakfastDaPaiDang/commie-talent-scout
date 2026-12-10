@@ -91,6 +91,13 @@ try{await server.listen();await sharedServer.listen();browser=await chromium.lau
  assert.ok(await shared.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await shared.getByRole('button',{name:'发布记录',exact:false}).click();
  await recognition.getByText('2/3 人',{exact:true}).waitFor();
+ await shared.goto('http://127.0.0.1:5193/?personnel-recognition=empty');
+ await recognition.getByText('0/3 人',{exact:true}).waitFor();
+ await recognition.getByRole('button',{name:'进行认可',exact:true}).click();
+ const firstVote = shared.getByRole('dialog',{name:'认可此人',exact:true});
+ await firstVote.getByLabel('观察依据').selectOption({index:1});
+ await firstVote.getByRole('button',{name:'确认认可',exact:true}).click();
+ await recognition.getByText('1/3 人',{exact:true}).waitFor();
  await shared.goto('http://127.0.0.1:5193/?member-removal-review=1');
  const removal = shared.getByRole('region',{name:'清退提案',exact:true});
  await removal.getByText('0/3 人',{exact:true}).waitFor();

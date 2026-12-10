@@ -1,6 +1,7 @@
 import React from 'react';
 import type {RemovalReviewProposal, RemovalReviewSummary} from '../shared/member-removal-review';
 import {RecognitionSummary} from './PersonnelRecognition';
+import type {ObservationEvidence} from './ObservationEvidenceSelect';
 import './member-removal-review.css';
 
 export function RemovalReviewProposals({proposals}: {proposals: RemovalReviewProposal[]}) {
@@ -42,22 +43,17 @@ export function RemovalReviewPanel({summary, onPropose, onRetry, voterAvatar}: {
   </div>;
 }
 
-export function RemovalReviewFields({name, observations, selected, reason, disabled, select, setReason}: {
+export function RemovalReviewFields({name, evidence, reason, disabled, setReason, children}: {
   name: string;
-  observations: {id: string; author_name: string; body: string; content_version: number}[];
-  selected: string;
+  evidence?: ObservationEvidence | null;
   reason: string;
   disabled: boolean;
-  select: (id: string) => void;
   setReason: (reason: string) => void;
+  children: React.ReactNode;
 }) {
-  const evidence = observations.find(observation => observation.id === selected);
   return <>
     <p>对象为 <strong>{name}</strong>。首票起 30 天内满三票即发起复核，由执委会裁决。</p>
-    <label>观察依据<select required disabled={disabled} value={selected} onChange={event => select(event.target.value)}>
-      <option value="">请选择一条观察</option>
-      {observations.map(o => <option key={o.id} value={o.id}>{o.author_name} · {o.body.slice(0, 45) || '图片观察'}</option>)}
-    </select></label>
+    {children}
     {evidence && <blockquote className="removal-review-excerpt">
       <small>观察版本 {evidence.content_version}</small>
       <p>{evidence.body ? evidence.body.slice(0, 360) + (evidence.body.length > 360 ? '…' : '') : '图片观察'}</p>

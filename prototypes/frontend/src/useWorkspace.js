@@ -352,8 +352,11 @@ export function useWorkspace() {
       },
       "观察记录已发布",
     );
-    if (recognize) setRecognitions(previous => ({...previous, [entity.id]: {id, name: actor.name, avatar: actor.avatar}}));
+    if (recognize) recognizeObservation(id);
     clearDraft();
+  }
+  function recognizeObservation(id) {
+    setRecognitions(previous => ({...previous, [entity.id]: {id, name: actor.name, avatar: actor.avatar}}));
   }
   function changeRecord(
     record,
@@ -514,6 +517,7 @@ export function useWorkspace() {
     saveState,
     saveEntity,
     publish,
+    recognizeObservation,
     changeRecord,
     switchActor,
     filtered,
