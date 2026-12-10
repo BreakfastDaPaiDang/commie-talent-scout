@@ -184,10 +184,15 @@ try {
   await page.setViewportSize({width:1440, height:1000});
   await page.reload();
   await panel.getByText('3/3 人', {exact: true}).waitFor();
+  const detailRequests = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/work-tasks/' + taskId) detailRequests.push(request);
+  });
   await panel.getByRole('link', {name: '查看复核任务'}).click();
   const references = page.getByRole('region', {name: '清退复核提议依据'});
   await references.getByRole('link', {name: '查看观察 · 版本 1'}).first().waitFor();
   assert.equal(await references.getByRole('link').count(), 3);
+  assert.equal(detailRequests.length, 1);
   await references.scrollIntoViewIfNeeded();
   await page.screenshot({path: output + '/review-task-desktop.png', animations: 'disabled'});
   await references.getByRole('link').first().click();
