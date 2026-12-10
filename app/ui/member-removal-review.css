@@ -1,27 +1,8 @@
-.removal-review {
-  border-top: 1px solid var(--line);
-  margin-block: 18px 6px;
-  padding-block: 12px;
-}
-.removal-review-bar, .removal-review-status {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-}
-.removal-review-bar {justify-content: space-between; min-height: 44px;}
-.removal-review-status h2 {margin: 0; font-size: 16px;}
-.removal-review-bar .recognition-count {white-space: nowrap;}
-.removal-review-task {display: inline-flex; align-items: center; gap: 5px; min-height: 44px;}
-.removal-review-note {font-size: .84rem; color: var(--muted);}
-.removal-review > p {margin: 4px 0;}
-.removal-review summary {cursor: pointer; padding-block: 10px;}
+.removal-review .recognition-actions {margin-inline-start: auto;}
+.removal-review-note {font-size: .84rem; color: var(--muted); margin: 0 0 14px;}
 .removal-review-proposals {display: grid; gap: 12px; padding-inline-start: 1.5rem;}
 .removal-review-proposals li {overflow-wrap: anywhere;}
 .removal-review-proposals p {margin-block: 4px; white-space: pre-wrap;}
 .removal-review-proposals a {text-decoration: underline; text-underline-offset: .18em;}
 .removal-review-excerpt {border-inline-start: 2px solid var(--line); margin: 0; padding-inline-start: 12px; overflow-wrap: anywhere;}
 .removal-review-excerpt p {margin: 4px 0; white-space: pre-wrap;}
-@media (max-width: 600px) {
-  .removal-review-bar .button, .removal-review summary {min-height: 44px;}
-}

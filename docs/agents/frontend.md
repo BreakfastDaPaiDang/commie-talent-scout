@@ -1,6 +1,6 @@
 # 原型到正式前端
 
-2026-12-10（#183）。社员档案底部使用共享 `RemovalReviewPanel` 显示清退复核进度，零票时显示 0/3。有投票权的成员从同处打开提议表单，选择观察版本并填写理由。复核任务在目的与交付要求后展示三份依据。原型使用 `?member-removal-review=1` 演示。外部人物档案的人员认可栏也显示初始 0/3。真实 HTTP/MCP 和桌面、手机验收运行 `scripts/verify-member-removal-review.mjs`。
+2026-12-11（#183）。社员档案复用外部人物的 `RecognitionSummary`，在资料下方、关联任务和观察上方显示「清退提案」和票数，零票时显示 0/3。有投票权的成员点击「提议清退」打开表单。复核任务在目的与交付要求后展示三份依据。原型使用 `?member-removal-review=1` 演示。外部人物档案的人员认可栏也显示初始 0/3。真实 HTTP/MCP 和桌面、手机验收运行 `scripts/verify-member-removal-review.mjs`。
 
 2026-12-07（#182 后续）：统计页按确认稿分为个人投票权、全组工作、观察概况和详细统计。月份只读，正式站与原型共用页面。导出当前页 PDF 直接使用当前数据、筛选和展开状态，在浏览器本地分页下载。验收见 `scripts/verify-active-voting.mjs` 和 `scripts/verify-work-overview.mjs`。
 

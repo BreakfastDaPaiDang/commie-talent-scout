@@ -92,9 +92,9 @@ try{await server.listen();await sharedServer.listen();browser=await chromium.lau
  await shared.getByRole('button',{name:'发布记录',exact:false}).click();
  await recognition.getByText('2/3 人',{exact:true}).waitFor();
  await shared.goto('http://127.0.0.1:5193/?member-removal-review=1');
- const removal = shared.getByRole('region',{name:'清退复核',exact:true});
+ const removal = shared.getByRole('region',{name:'清退提案',exact:true});
  await removal.getByText('0/3 人',{exact:true}).waitFor();
- await removal.getByRole('button',{name:'提议复核'}).click();
+ await removal.getByRole('button',{name:'提议清退',exact:true}).click();
  const proposal = shared.getByRole('dialog',{name:'提议清退复核'});
  await proposal.getByLabel('观察依据').selectOption({index:1});
  await proposal.getByLabel('提议理由').fill('虚构原型提议');

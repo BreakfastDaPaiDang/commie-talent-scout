@@ -124,13 +124,13 @@ export function ArchiveDetail({
    </EntityHeader>
    <ArchiveLifecycleNotice deleted={archive.deleted} closed={archive.closed} onReopen={onState} onRestore={actor.role === 'admin' ? onDelete : undefined} onDelete={actor.role === 'admin' ? onDelete : undefined} />
    <TagsSection archive={archive} onChanged={onChanged} />
+   {isMemberArchive(archive) && !archive.deleted &&
+    <MemberRemovalReview key={archive.id} id={archive.id} name={archive.name} version={archive.version} onChanged={onChanged} />}
    <PersonnelRecognitionScope archive={archive} onChanged={onChanged}>
     <ArchiveQuickAction archive={archive} openTaskCount={archive.open_task_count ?? 0} onChanged={onChanged} />
     <ArchiveTasks canCreate={!archive.closed && !archive.deleted} key={archive.id} archiveId={archive.id} archiveVersion={archive.version} hasHistory={archive.has_closed_tasks} actor={actor} onChanged={onChanged} onOpenArchive={onOpenTaskArchive} />
     <ObservationSection focus={focus} actor={actor} archive={archive} onChanged={onChanged} />
    </PersonnelRecognitionScope>
-   {isMemberArchive(archive) && !archive.deleted &&
-    <MemberRemovalReview key={archive.id} id={archive.id} name={archive.name} version={archive.version} onChanged={onChanged} />}
 
   </ArchiveReadingScope.Provider>}
  </DetailFrame>;

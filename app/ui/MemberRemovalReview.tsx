@@ -1,6 +1,6 @@
 import React from 'react';
 import type {RemovalReviewProposal, RemovalReviewSummary} from '../shared/member-removal-review';
-import {Icon} from './icons';
+import {RecognitionSummary} from './PersonnelRecognition';
 import './member-removal-review.css';
 
 export function RemovalReviewProposals({proposals}: {proposals: RemovalReviewProposal[]}) {
@@ -11,10 +11,11 @@ export function RemovalReviewProposals({proposals}: {proposals: RemovalReviewPro
   </li>)}</ol>;
 }
 
-export function RemovalReviewPanel({summary, onPropose, onRetry}: {
+export function RemovalReviewPanel({summary, onPropose, onRetry, voterAvatar}: {
   summary: RemovalReviewSummary;
   onPropose: () => void;
   onRetry: () => void;
+  voterAvatar?: (memberArchiveId: string) => string;
 }) {
   const {round, previous_round: previous, count, required} = summary;
   const records = round ?? previous;
@@ -22,25 +23,23 @@ export function RemovalReviewPanel({summary, onPropose, onRetry}: {
   const expires = round && !taskId ? new Date(round.expires_at).toLocaleString('zh-CN', {
     timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
   }) : null;
-  return <section className="removal-review" aria-label="清退复核">
-    <div className="removal-review-bar">
-      <div className="removal-review-status">
-        <h2>清退复核</h2>
-        <span className="recognition-count" aria-live="polite"><strong>{count}</strong>/{required} 人</span>
-        {summary.mine && !taskId && <span className="removal-review-note">你已提议</span>}
-      </div>
-      {summary.can_propose && <button type="button" className="button quiet" onClick={onPropose}>提议复核</button>}
-      {taskId && <a className="removal-review-task" href={'/tasks?task=' + encodeURIComponent(taskId)}>
-        {round ? '查看复核任务' : '查看上轮任务'}<Icon name="arrow" size={15} />
-      </a>}
-    </div>
-    {expires && <p className="removal-review-note">本轮截止 {expires}（北京时间）</p>}
+  const voters = round?.proposals.map(proposal => ({
+    id: proposal.id, name: proposal.name, avatarSrc: voterAvatar?.(proposal.member_archive_id)
+  })) ?? [];
+  return <div className="removal-review">
+    <RecognitionSummary label="清退提案" count={count} required={required} voters={voters} votersLabel="提议成员" showEmpty
+      showEvidence={round ? '查看提议依据' : '查看上轮提议'} hideEvidence="收起提议依据"
+      action={summary.can_propose && <button className="recognition-disclosure" type="button" onClick={onPropose}>提议清退</button>}
+      reviewTask={taskId ? {
+        href: '/tasks?task=' + encodeURIComponent(taskId),
+        started: !!round,
+        label: round ? '查看复核任务' : '查看上轮任务'
+      } : undefined}>
+      {!!records?.proposals.length && <RemovalReviewProposals proposals={records.proposals} />}
+    </RecognitionSummary>
+    {expires && <p className="removal-review-note">{summary.mine ? '你已提议 · ' : ''}本轮截止 {expires}（北京时间）</p>}
     {summary.eligibility_unavailable && <button className="text-button" type="button" onClick={onRetry}>重新核对投票资格</button>}
-    {!!records?.proposals.length && <details>
-      <summary>{round ? '查看提议依据' : '查看上轮提议'}</summary>
-      <RemovalReviewProposals proposals={records.proposals} />
-    </details>}
-  </section>;
+  </div>;
 }
 
 export function RemovalReviewFields({name, observations, selected, reason, disabled, select, setReason}: {

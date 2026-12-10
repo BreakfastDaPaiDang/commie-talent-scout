@@ -129,16 +129,31 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   const archiveUrl = base + '/members?archive=' + subject.archiveId;
   await page.goto(archiveUrl);
-  const panel = page.getByRole('region', {name: '清退复核', exact: true});
+  const panel = page.getByRole('region', {name: '清退提案', exact: true});
   await panel.getByText('0/3 人', {exact: true}).waitFor();
-  assert.equal(await page.locator('.detail-inner').evaluate(detail => detail.lastElementChild?.matches('.removal-review')), true);
-  await panel.scrollIntoViewIfNeeded();
+  await page.getByRole('region', {name: '关联任务', exact: true}).waitFor();
+  const proposeButton = panel.getByRole('button', {name: '提议清退', exact: true});
+  async function checkStrip() {
+    assert.ok(await panel.evaluate(strip => {
+      const detail = strip.closest('.detail-inner');
+      const follows = element => !!(strip.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING);
+      const heading = strip.querySelector('.recognition-heading').getBoundingClientRect();
+      const action = strip.querySelector('.recognition-actions').getBoundingClientRect();
+      return follows(detail.querySelector('.related-tasks')) && follows(detail.querySelector('.timeline-tabs')) &&
+        heading.right < action.left && Math.abs(heading.top - action.top) <= 2 && strip.scrollWidth <= strip.clientWidth + 1;
+    }));
+    assert.ok((await proposeButton.boundingBox()).height >= 44);
+  }
   await page.evaluate(() => document.fonts.ready);
+  await checkStrip();
   await page.screenshot({path: output + '/archive-zero-desktop.png', animations: 'disabled'});
+  await page.setViewportSize({width:320, height:844});
+  await checkStrip();
   await page.setViewportSize({width:390, height:844});
   await panel.scrollIntoViewIfNeeded();
+  await checkStrip();
   await page.screenshot({path: output + '/archive-zero-mobile.png', animations: 'disabled'});
-  await panel.getByRole('button', {name: '提议复核'}).click();
+  await proposeButton.click();
   const dialog = page.getByRole('dialog', {name: '提议清退复核'});
   await dialog.getByRole('option', {name: /11 月 22 日/}).waitFor({state: 'attached'});
   await dialog.getByLabel('观察依据').selectOption(evidence[0].id);
@@ -148,6 +163,9 @@ try {
   await dialog.screenshot({path: output + '/proposal-form-mobile.png', animations: 'disabled'});
   await dialog.getByRole('button', {name: '提交提议'}).click();
   await panel.getByText('1/3 人', {exact: true}).waitFor();
+  await panel.getByRole('list', {name: '提议成员'}).getByText('许照', {exact: true}).waitFor();
+  await panel.getByRole('button', {name: '查看提议依据'}).click();
+  await panel.getByText(firstInput.reason, {exact: true}).waitFor();
   await mcp(proposalTool, firstInput, first, 'ALREADY_PROPOSED');
   const secondInput = propose(subject.archiveId, evidence[1], '需要核实本人是否已经安排了交接。');
   assert.equal((await mcp(proposalTool, secondInput, second)).count, 2);

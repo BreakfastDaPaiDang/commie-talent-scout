@@ -195,6 +195,7 @@ export function Detail({ w }) {
               <RecognitionIdentity name={vote.name} avatarSrc={vote.avatarSrc} />{evidenceLink(vote.id)}
             </li>)}</ul>}
           </RecognitionSummary>}
+          {removalPreview&&<MemberRemovalReviewPreview key={entity.id+'-'+actor.id} entity={entity} actor={actor} memberName={memberName} />}
           {primaryAction&&<div className="archive-primary-action"><DetailActions><button className="button primary" onClick={()=>w.setDialog({type:'state',nextState:primaryAction.status})}><Icon name="check"/>{primaryAction.label}</button></DetailActions></div>}
           <RelatedTasksFrame empty create={!locked ? {onClick:()=>w.notify('示例发布：正式站打开关联档案的任务表单')} : undefined} />
           <TimelineTabs id={entity.id} value={materialPane?'materials':w.recordView==='records'?'observations':w.recordView} onChange={value=>{setMaterialPane(value==='materials');if(value!=='materials')w.setRecordView(value==='observations'?'records':value);}} deletedCount={w.deletedCount} materialCount={materialCounts[entity.id]??0}/>
@@ -339,7 +340,6 @@ export function Detail({ w }) {
             })}
           </section>
           </div>
-          {removalPreview&&<MemberRemovalReviewPreview key={entity.id+'-'+actor.id} entity={entity} actor={actor} memberName={memberName} />}
     </DetailFrame>
   );
 }

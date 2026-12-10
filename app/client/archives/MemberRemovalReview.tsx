@@ -4,6 +4,7 @@ import {RemovalReviewFields, RemovalReviewPanel} from '../../ui/MemberRemovalRev
 import {api, ApiError} from '../api';
 import {PageError} from '../ConnectionPages';
 import {Modal, ModalActions} from '../Modal';
+import {avatarUrl} from '../AvatarEditor';
 import type {ObservationOption} from '../work-tasks/TaskDelivery';
 
 export function MemberRemovalReview({id, name, version, onChanged}: {id: string; name: string; version: number; onChanged: () => void}) {
@@ -39,7 +40,8 @@ export function MemberRemovalReview({id, name, version, onChanged}: {id: string;
 
   return <>
     <PageError error={error} retry={refresh} />
-    {summary && <RemovalReviewPanel summary={summary} onRetry={refresh} onPropose={() => setFormRound(summary.round_number)} />}
+    {summary && <RemovalReviewPanel summary={summary} onRetry={refresh}
+      onPropose={() => setFormRound(summary.round_number)} voterAvatar={memberId => avatarUrl('archive', memberId, 0)} />}
     {formRound !== null && <ProposalForm id={id} name={name} round={formRound}
       onClose={() => setFormRound(null)} onSubmitted={triggered => {
         setFormRound(null);

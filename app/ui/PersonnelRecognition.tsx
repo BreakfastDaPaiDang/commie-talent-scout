@@ -17,36 +17,45 @@ export function RecognitionIdentity({name, avatarSrc, avatarFallbackSrc}: Omit<R
   </span>;
 }
 
-export function RecognitionSummary({count, required = 3, voters, previousRound, reviewTask, showEmpty, children}: {
+export function RecognitionSummary({
+  count, required = 3, voters, previousRound, reviewTask, showEmpty, action,
+  label = '人员认可', votersLabel = '认可成员', showEvidence = '查看认可依据', hideEvidence = '收起认可依据', children
+}: {
   count: number;
   required?: number;
   voters: RecognitionVoter[];
   previousRound?: boolean;
-  reviewTask?: {href: string; started: boolean};
+  reviewTask?: {href: string; started: boolean; label?: string};
   showEmpty?: boolean;
+  action?: React.ReactNode;
+  label?: string;
+  votersLabel?: string;
+  showEvidence?: string;
+  hideEvidence?: string;
   children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const recordsId = useId();
   if (!children && !reviewTask && !showEmpty) return null;
   const started = reviewTask?.started;
-  return <section className="personnel-recognition" aria-label="人员认可">
+  return <section className="personnel-recognition" aria-label={label}>
     <div className={`recognition-bar${started ? ' is-reviewing' : ''}`}>
       {(children || showEmpty) && <div className="recognition-heading">
         {started && <span className="recognition-mark"><Icon name="check" size={14} /></span>}
-        <strong>{previousRound ? '上轮认可记录' : '人员认可'}</strong>
+        <strong>{previousRound ? '上轮认可记录' : label}</strong>
         {!previousRound && <span className="recognition-count" aria-live="polite"><strong>{count}</strong>/{required} 人</span>}
       </div>}
-      {!previousRound && voters.length > 0 && <ul className="recognition-people" aria-label="认可成员">
+      {!previousRound && voters.length > 0 && <ul className="recognition-people" aria-label={votersLabel}>
         {voters.map(({id, ...voter}) => <li key={id}><RecognitionIdentity {...voter} /></li>)}
       </ul>}
       <div className="recognition-actions">
         {children && <button className="recognition-disclosure" type="button" aria-expanded={open} aria-controls={recordsId} onClick={() => setOpen(!open)}>
-          {open ? '收起认可依据' : '查看认可依据'}<Icon name="down" size={14} />
+          {open ? hideEvidence : showEvidence}<Icon name="down" size={14} />
         </button>}
         {reviewTask && <a className="recognition-task" href={reviewTask.href}>
-          {started ? '已发起审核' : previousRound ? '查看上轮审核任务' : '查看人事审核任务'}<Icon name="arrow" size={14} />
+          {reviewTask.label ?? (started ? '已发起审核' : previousRound ? '查看上轮审核任务' : '查看人事审核任务')}<Icon name="arrow" size={14} />
         </a>}
+        {action}
       </div>
     </div>
     {children && <div id={recordsId} hidden={!open}>{children}</div>}
