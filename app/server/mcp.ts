@@ -1,4 +1,5 @@
 import {personnelToolNames,personnelGuides,registerPersonnelTools} from './mcp-personnel-recognition.ts';
+import {removalReviewGuide,removalReviewToolNames,registerRemovalReviewTools} from './mcp-member-removal-review.ts';
 import {advisorRule,proposalRule,approvalRule,draftRule,compressionRule} from './mcp-consent.ts';
 import {catalogToolNames,catalogGuides,registerCatalogTools} from './mcp-catalog.ts';
 import {knowledgeToolNames,knowledgeGuides,registerKnowledgeTools} from './mcp-knowledge.ts';
@@ -25,10 +26,11 @@ import {messageToolNames,messageGuides,registerMessageTools} from './mcp-message
 
 import {tagToolNames,tagGuides,compressionGuides,registerTagTools} from './mcp-tags.ts';
 
-const personnelReviewDiscovery='准备、进行或复盘人事审核时，调用 get_usage_guide(topic="personnel_review")。发起人员认可时查阅 personnel_recognition。';
+const personnelReviewDiscovery='准备、进行或复盘人事审核时，调用 get_usage_guide(topic="personnel_review")。发起人员认可时查阅 personnel_recognition，社员清退复核查阅 member_removal_review。';
 
 export const guides={
   personnel_recognition:[...personnelGuides,personnelReviewDiscovery],
+  member_removal_review:removalReviewGuide,
   personnel_review:[
     effectiveKnowledgeStart,
     '会前确认人物和本次审核任务。已有档案链接或明确关联时直接 get_archive；只知道名字时用 list_archives(type="person") 查询，重名或信息不足时请用户确认。用 list_observations 按 next_cursor 传 before，读完本次相关观察。已有任务用 get_work_task；按档案查任务可用 list_work_tasks(archive_id)。从 get_work_task 的 personnel_recognition 核对触发本次任务的认可依据。',
@@ -83,7 +85,7 @@ export const guides={
   ],
 };
 export const guideTopicSchema=z.enum(Object.keys(guides) as [keyof typeof guides,...(keyof typeof guides)[]]);
-const names=['whoami','get_usage_guide','list_connections','revoke_connection',...personnelToolNames,...knowledgeToolNames,...catalogToolNames,...memberToolNames,...archiveToolNames,...observationToolNames,...workTaskToolNames,...messageToolNames,...tagToolNames,...imageToolNames,...materialToolNames,...readingToolNames];
+const names=['whoami','get_usage_guide','list_connections','revoke_connection',...personnelToolNames,...removalReviewToolNames,...knowledgeToolNames,...catalogToolNames,...memberToolNames,...archiveToolNames,...observationToolNames,...workTaskToolNames,...messageToolNames,...tagToolNames,...imageToolNames,...materialToolNames,...readingToolNames];
 const instructions=[
   '先 whoami 核对环境、成员和实际工具。仅接入时完成最小身份核验。',
   effectiveKnowledgeStart,
@@ -132,7 +134,7 @@ export async function handleMcp(request:Request,env:Env,ctx:ExecutionContext){
     outputSchema:z.object({service:z.string(),environment:z.string(),origin:z.string(),member:z.object({id:z.string(),username:z.string(),name:z.string(),role:z.string()}).passthrough(),contract_version:z.string(),capabilities:z.array(z.string()),guide_topics:z.array(z.string()),limitations:z.array(z.string())}),
   },async()=>reply(async()=>({service:'commie-talent-scout',environment:env.ENVIRONMENT,origin,member:publicMember(actor),contract_version:CONTRACT_VERSION,capabilities:names,guide_topics:Object.keys(guides),limitations:[advisorRule,proposalRule,draftRule,compressionRule,'已交付人物/组织/社员档案、猎头账号、工作任务与统一消息；work_tasks 指南说明任务闭环和周期跟进，messages 指南说明统一消息与已读；图片上传与读取已开放，见 images 指南。档案绑定材料支持原始文件上传、取用和容量管理，见 materials 指南。','服务端不能核实本机配置持久性。']})));
   server.registerTool('get_usage_guide',{
-    description:'按主题取得操作指南。人事审核使用 personnel_review，人员认可使用 personnel_recognition，QQ 聊天本地导出使用 qq_export。初次操作、上下文丢失或错误恢复时使用。无需加载可选 resources/prompts；指南不授予新权限。',annotations:readOnly,
+    description:'按主题取得操作指南。人事审核使用 personnel_review，人员认可使用 personnel_recognition，社员清退复核使用 member_removal_review，QQ 聊天本地导出使用 qq_export。初次操作、上下文丢失或错误恢复时使用。无需加载可选 resources/prompts；指南不授予新权限。',annotations:readOnly,
     inputSchema:{topic:guideTopicSchema.default('overview').describe('本次需要的主题；qq_export 指导有本机执行能力的 Agent 操作 QCE。')},
     outputSchema:z.object({topic:z.string(),rules:z.array(z.string()),available_topics:z.array(z.string()),contract_version:z.string()}),
   },async({topic})=>reply(async()=>({topic,rules:guides[topic],available_topics:Object.keys(guides),contract_version:CONTRACT_VERSION}),r=>({topic:r.topic})));
@@ -147,6 +149,7 @@ export async function handleMcp(request:Request,env:Env,ctx:ExecutionContext){
   registerArchiveTools(server,env,actor,reply);
   registerObservationTools(server,env,actor,reply);
   registerWorkTaskTools(server,env,actor,reply);
+  registerRemovalReviewTools(server,env,actor,reply);
   registerMessageTools(server,env,actor,reply);
   registerPersonnelTools(server,env,actor,reply);
   registerTagTools(server,env,actor,reply);

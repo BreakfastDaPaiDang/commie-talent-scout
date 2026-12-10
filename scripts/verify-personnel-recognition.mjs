@@ -58,7 +58,8 @@ try{
  await api('/archive-tags/update',{archive_id:a.id,expected_version:current.archive.version,changes:[{tag_id:tag.id,action:'add'}],request_id:uuid()});
  const input={archive_id:a.id,round_number:1,observation_id:o.id,content_version:1,request_id:uuid()};
  await page.goto(base+'/?archive='+a.id);await page.getByRole('button',{name:'认可此人',exact:true}).waitFor();
- assert.equal(await page.locator('.personnel-recognition').count(),0);
+ await page.getByRole('region',{name:'人员认可',exact:true}).getByText('0/3 人',{exact:true}).waitFor();
+ await page.screenshot({path:out+'/recognition-zero-1440.png',animations:'disabled'});
  const contrastChecks=[];
  for(const width of [1440,390,320]){await page.setViewportSize({width,height:width<600?844:1000});await page.getByRole('button',{name:'认可此人',exact:true}).click();const dialog=page.getByRole('dialog',{name:'认可此人',exact:true});await dialog.waitFor();await dialog.getByText('本月剩余 2/2 份',{exact:false}).waitFor();
   for(const theme of ['light','night']){await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);assert.equal(await dialog.evaluate(el=>el.scrollWidth>el.clientWidth+1),false);const contrast=await contrastRatio(dialog.locator('blockquote'));assert.ok(contrast>=4.5,`${theme} ${width}px evidence contrast ${contrast}`);contrastChecks.push({theme,width,contrast});await dialog.screenshot({path:`${out}/confirm-${width}-${theme}.png`});}
@@ -144,7 +145,7 @@ try{
   }));
   assert.ok(barBox.height<=56 && rowElements.every(y=>Math.abs(y-rowElements[0])<=2),'desktop recognition stays on one line '+JSON.stringify({state,barBox,rowElements}));
   assert.ok(featureBox.y+featureBox.height<=barBox.y && barBox.y+barBox.height<=tabsBox.y);
-  assert.ok(Math.abs(featureBox.x-barBox.x)<=1 && Math.abs(featureBox.width-barBox.width)<=1);
+  assert.ok(Math.abs(featureBox.x-barBox.x)<=1 && Math.abs(featureBox.width-barBox.width)<=1,JSON.stringify({featureBox,barBox}));
   assert.ok(await bar.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth+1));
   for(const theme of ['light','night']){
    await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);

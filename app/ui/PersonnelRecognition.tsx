@@ -17,21 +17,22 @@ export function RecognitionIdentity({name, avatarSrc, avatarFallbackSrc}: Omit<R
   </span>;
 }
 
-export function RecognitionSummary({count, required = 3, voters, previousRound, reviewTask, children}: {
+export function RecognitionSummary({count, required = 3, voters, previousRound, reviewTask, showEmpty, children}: {
   count: number;
   required?: number;
   voters: RecognitionVoter[];
   previousRound?: boolean;
   reviewTask?: {href: string; started: boolean};
+  showEmpty?: boolean;
   children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const recordsId = useId();
-  if (!children && !reviewTask) return null;
+  if (!children && !reviewTask && !showEmpty) return null;
   const started = reviewTask?.started;
   return <section className="personnel-recognition" aria-label="人员认可">
     <div className={`recognition-bar${started ? ' is-reviewing' : ''}`}>
-      {children && <div className="recognition-heading">
+      {(children || showEmpty) && <div className="recognition-heading">
         {started && <span className="recognition-mark"><Icon name="check" size={14} /></span>}
         <strong>{previousRound ? '上轮认可记录' : '人员认可'}</strong>
         {!previousRound && <span className="recognition-count" aria-live="polite"><strong>{count}</strong>/{required} 人</span>}

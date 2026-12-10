@@ -1,4 +1,5 @@
 import {ComposerRecognitionOption,RecognitionSummary,RecognitionIdentity} from '../../../app/ui/PersonnelRecognition';
+import {MemberRemovalReviewPreview} from './MemberRemovalReviewPreview.jsx';
 import {archivePrimaryAction} from '../../../app/rules/archive-states';
 import {RelatedTasksFrame,DetailActions} from '../../../app/ui/TaskBook';
 import {prototypeReminder} from './model.js';
@@ -115,6 +116,7 @@ export function Detail({ w }) {
     work = isWorkState(entity.type, entity.state),
     owners = entity.owners[entity.state] ?? [];
   const recognitionPreview=entity.type==='person' && entity.state!=='已入伙' && new URLSearchParams(location.search).has('personnel-recognition');
+  const removalPreview=entity.type==='person' && entity.state==='已入伙' && new URLSearchParams(location.search).has('member-removal-review');
   const recognized=w.recognitions[entity.id];
   const demoEvidence=entity.id==='p2' ? entity.records.find(record=>record.id==='r3') : null;
   const demoVoter=demoEvidence && w.members.find(member=>member.id===demoEvidence.author);
@@ -188,10 +190,10 @@ export function Detail({ w }) {
 
 </>}/>
           <ArchiveLifecycleNotice deleted={false} closed={locked} onReopen={()=>w.setDialog({type:'state',mode:'reopen',nextState:entity.lastOpenState??'视奸观察'})}/>
-          {recognitionPreview&&recognitionVotes.length>0&&<RecognitionSummary key={entity.id} count={activeVoters.length} voters={activeVoters}>
-            <ul className="recognition-votes">{recognitionVotes.map(vote=><li key={vote.id}>
+          {recognitionPreview&&<RecognitionSummary key={entity.id} count={activeVoters.length} voters={activeVoters} showEmpty={!locked}>
+            {recognitionVotes.length>0&&<ul className="recognition-votes">{recognitionVotes.map(vote=><li key={vote.id}>
               <RecognitionIdentity name={vote.name} avatarSrc={vote.avatarSrc} />{evidenceLink(vote.id)}
-            </li>)}</ul>
+            </li>)}</ul>}
           </RecognitionSummary>}
           {primaryAction&&<div className="archive-primary-action"><DetailActions><button className="button primary" onClick={()=>w.setDialog({type:'state',nextState:primaryAction.status})}><Icon name="check"/>{primaryAction.label}</button></DetailActions></div>}
           <RelatedTasksFrame empty create={!locked ? {onClick:()=>w.notify('示例发布：正式站打开关联档案的任务表单')} : undefined} />
@@ -337,6 +339,7 @@ export function Detail({ w }) {
             })}
           </section>
           </div>
+          {removalPreview&&<MemberRemovalReviewPreview key={entity.id+'-'+actor.id} entity={entity} actor={actor} memberName={memberName} />}
     </DetailFrame>
   );
 }

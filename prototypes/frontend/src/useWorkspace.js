@@ -15,9 +15,18 @@ import {
 } from "./model.js";
 
 export function useWorkspace() {
+  const params = new URLSearchParams(location.search);
+  const removalPreview = params.has('member-removal-review');
+  const archiveClosed = entity => !(removalPreview && entity.id === 'p2') && isClosed(entity.state);
   const [,refreshReminder]=useState(0);
   useEffect(()=>{const timer=setInterval(()=>{if(document.visibilityState==='visible')refreshReminder(n=>n+1);},60000);return()=>clearInterval(timer);},[]);
-  const [entities, setEntities] = useState(()=>new URLSearchParams(location.search).has('reminders')?initialEntities.map(e=>({...e,updated_at:new Date(Date.now()-(isWorkState(e.type,e.state)&&e.type==='person'?9:35)*86400000).toISOString()})):initialEntities),
+  const [entities, setEntities] = useState(() => {
+    if (removalPreview) return initialEntities.map(e => e.id === 'p2' ? {...e, state: '已入伙'} : e);
+    if (params.has('reminders')) return initialEntities.map(e => ({
+      ...e, updated_at: new Date(Date.now() - (isWorkState(e.type, e.state) && e.type === 'person' ? 9 : 35) * 86400000).toISOString()
+    }));
+    return initialEntities;
+  }),
     [members, setMembers] = useState(initialMembers);
   const [actorId, setActorId] = useState("zhou"),
     [page, setPage] = useState(
@@ -25,7 +34,7 @@ export function useWorkspace() {
         ? "agent"
         : "person",
     ),
-    [selected, setSelected] = useState(() => new URLSearchParams(location.search).has('personnel-recognition') ? 'p2' : 'p1');
+    [selected, setSelected] = useState(() => removalPreview || params.has('personnel-recognition') ? 'p2' : 'p1');
   const [listState, setListState] = useState({});
   const listKey = `${actorId}:${page}`;
   const {
@@ -100,7 +109,7 @@ export function useWorkspace() {
       setDialog(null);
       setToast((current) => (current?.tone === "error" ? "" : current));
     };
-  const locked = entity && isClosed(entity.state),
+  const locked = entity && archiveClosed(entity),
     detailVisible = !!entity && ["person", "org", "unread"].includes(page);
   useEffect(() => {
     if (!toast) return;
@@ -194,8 +203,8 @@ export function useWorkspace() {
     e.type === page &&
     (!search || `${e.name} ${e.contacts.map(c => c.value).join(" ")} ${e.records.filter(r => !r.deleted).map(r => r.body).join(" ")}`.toLowerCase().includes(search.toLowerCase())) &&
     (stateFilter === "all" || e.state === stateFilter) &&
-    (lifeFilter === "all" || (lifeFilter === "closed") === isClosed(e.state)) &&
-    (!isClosed(e.state) || closedHistory === "all" || Date.parse(e.closed_at) >= Date.now()-Number(closedHistory)*86400000) &&
+    (lifeFilter === "all" || (lifeFilter === "closed") === archiveClosed(e)) &&
+    (!archiveClosed(e) || closedHistory === "all" || Date.parse(e.closed_at) >= Date.now()-Number(closedHistory)*86400000) &&
     (!ownerFilter.length || (e.owners[e.state] ?? []).some(id => ownerFilter.includes(id))),
   );
   const associated = e => (e.owners[e.state] ?? []).includes(actorId);

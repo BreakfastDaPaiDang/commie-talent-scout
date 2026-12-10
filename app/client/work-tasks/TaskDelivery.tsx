@@ -7,6 +7,7 @@ import { api } from "../api";
 import { PageError } from "../ConnectionPages";
 import { ObservationReferenceOption } from "../../ui/TaskBook";
 import { type Task } from '../../shared/work-tasks';
+import { removalReviewRule } from '../../shared/member-removal-review';
 import { deadlineDefault, iso, displayDate } from './presentation';
 export type ObservationOption = {
   id: string;
@@ -25,7 +26,8 @@ export function CompleteForm({
   onSaved: (result: MembershipResult, requestId: string) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
-  const [kind, setKind] = useState(personnelDeliveryKind(task) ? '' : 'completed'),
+  const removalReview = task.automation_rule === removalReviewRule;
+  const [kind, setKind] = useState(personnelDeliveryKind(task) || removalReview ? '' : 'completed'),
     [text, setText] = useState(''),
     [references, setReferences] = useState<{
       observation_id: string;
@@ -151,5 +153,5 @@ export function CompleteForm({
     }} />{task.archive_id && <TaskObservationComposer disabled={busy} key={task.archive_id} archiveId={task.archive_id} initialBody={text} onCreated={observationCreated} onBusyChange={value => {
       setSavingObservation(value);
       onBusyChange(value);
-    }} />}<label>结果说明<textarea required rows={3} maxLength={5000} value={text} onChange={e => setText(e.target.value)} placeholder="如实交代做了什么、结果是什么、还需要什么" /></label>{task.archive_id && <fieldset className="task-result-references"><legend>引用已有观察（{task.requires_observation_reference ? '必选' : '可选'}）</legend><p className="task-reference-selection" role="status">已选 {references.length} 条</p>{loadingReferences && !observations.length ? <p className="history-loading">正在读取观察…</p> : observations.length ? observations.map(observation => <ObservationReferenceOption key={observation.id} id={observation.id} author={observation.author_name} time={displayDate(observation.created_at)} preview={observation.body ? observation.body.slice(0, 160) + (observation.body.length > 160 ? '…' : '') : '（图片观察）'} checked={references.some(ref => ref.observation_id === observation.id)} onChange={() => toggleReference(observation)} />) : <p className="history-loading">暂无可引用的观察</p>}{referenceError && <PageError error={referenceError} retry={() => void loadReferences(cursor ?? undefined)} />} {loadingReferences && observations.length > 0 && <p className="history-loading">正在读取更多观察…</p>}{!loadingReferences && cursor && <button type="button" className="text-button" onClick={() => void loadReferences(cursor)}>加载更早观察</button>}</fieldset>}{continuing && <label>下一次联系时间<input type="datetime-local" required value={nextContact} onChange={e => setNextContact(e.target.value)} /></label>}<PageError error={error} /><button className="button primary" disabled={busy || savingObservation}>{busy ? '正在提交…' : continuing ? '记录尝试并继续跟进' : '提交结果并结束任务'}</button></form>;
+    }} />}<label>结果说明<textarea required rows={3} maxLength={5000} value={text} onChange={e => setText(e.target.value)} placeholder={removalReview ? "写明核实的事实、本人回应或联系情况、执委会裁决及处理结果" : "如实交代做了什么、结果是什么、还需要什么"} /></label>{task.archive_id && <fieldset className="task-result-references"><legend>引用已有观察（{task.requires_observation_reference ? '必选' : '可选'}）</legend><p className="task-reference-selection" role="status">已选 {references.length} 条</p>{loadingReferences && !observations.length ? <p className="history-loading">正在读取观察…</p> : observations.length ? observations.map(observation => <ObservationReferenceOption key={observation.id} id={observation.id} author={observation.author_name} time={displayDate(observation.created_at)} preview={observation.body ? observation.body.slice(0, 160) + (observation.body.length > 160 ? '…' : '') : '（图片观察）'} checked={references.some(ref => ref.observation_id === observation.id)} onChange={() => toggleReference(observation)} />) : <p className="history-loading">暂无可引用的观察</p>}{referenceError && <PageError error={referenceError} retry={() => void loadReferences(cursor ?? undefined)} />} {loadingReferences && observations.length > 0 && <p className="history-loading">正在读取更多观察…</p>}{!loadingReferences && cursor && <button type="button" className="text-button" onClick={() => void loadReferences(cursor)}>加载更早观察</button>}</fieldset>}{continuing && <label>下一次联系时间<input type="datetime-local" required value={nextContact} onChange={e => setNextContact(e.target.value)} /></label>}<PageError error={error} /><button className="button primary" disabled={busy || savingObservation}>{busy ? '正在提交…' : continuing ? '记录尝试并继续跟进' : '提交结果并结束任务'}</button></form>;
 }

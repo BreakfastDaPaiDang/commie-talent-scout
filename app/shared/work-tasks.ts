@@ -29,6 +29,7 @@ export type Task = {
   archive_id: string | null;
   archive_preview?: ArchivePreview;
   source?: 'manual' | 'rule';
+  automation_rule?: string | null;
   kind: 'audit' | 'onboarding' | 'monthly' | 'cooperation' | 'custom';
   labels?: string[];
   label_keys?: string[];

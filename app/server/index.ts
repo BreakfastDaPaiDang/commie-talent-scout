@@ -1,4 +1,5 @@
 import {PersonnelRecognition} from './personnel-recognition.ts';
+import {MemberRemovalReview} from './member-removal-review.ts';
 import {votingOverview,votingRecords,hasVotingRights} from './voting.ts';
 import {Resources} from './resources.ts';
 import {knowledgeIdentity,knowledgeMembers} from './knowledge-identity.ts';
@@ -130,6 +131,8 @@ app.get('/api/commands/:id',async c=>c.json(await getRequestResult(c.env,await a
 app.get('/api/personnel-recognition/:id',async c=>c.json(await new PersonnelRecognition(c.env,await authenticate(c.req.raw,c.env),'web').summary({archive_id:c.req.param('id')})));
 app.post('/api/personnel-recognition/recognize',async c=>c.json(await new PersonnelRecognition(c.env,await authenticate(c.req.raw,c.env),'web').recognize(await c.req.json())));
 app.post('/api/personnel-recognition/withdraw',async c=>c.json(await new PersonnelRecognition(c.env,await authenticate(c.req.raw,c.env),'web').withdraw(await c.req.json())));
+app.get('/api/member-removal-review/:id',async c=>c.json(await new MemberRemovalReview(c.env,await authenticate(c.req.raw,c.env),'web').summary({archive_id:c.req.param('id')})));
+app.post('/api/member-removal-review/propose',async c=>c.json(await new MemberRemovalReview(c.env,await authenticate(c.req.raw,c.env),'web').propose(await c.req.json())));
 app.post('/api/archives/backfill-member',async c=>c.json(await backfillMember(c.env,await authenticate(c.req.raw,c.env),'web',await c.req.json())));
 app.get('/api/archives',async c=>c.json(await new Archives(c.env,await authenticate(c.req.raw,c.env),'web').list({...c.req.query(),tag_ids:c.req.query('tag_ids')?.split(',').filter(Boolean)??[]})));
 app.get('/api/members',async c=>c.json(await new Members(c.env,await authenticate(c.req.raw,c.env),'web').directory(c.req.query())));

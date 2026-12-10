@@ -11,6 +11,7 @@ import { getTask, assertOpenTask } from './records.ts';
 import { validateReferences, referenceGuard } from './references.ts';
 import { workTaskCompleteInput, workTaskReferInput, workTaskMembershipInput } from './inputs.ts';
 import { type Row } from './model.ts';
+import { removalReviewResult, removalReviewRule } from '../../shared/member-removal-review.ts';
 export async function completeTask(context: ServiceContext, input: unknown) {
   const a = workTaskCompleteInput.parse(input);
   return command<Record<string, unknown>>(context.env, context.actor, {
@@ -28,6 +29,10 @@ export async function completeTask(context: ServiceContext, input: unknown) {
     const task = await getTask(context, a.id, a.expected_version);
     assertOpenTask(context, task);
     if (task.owner_id !== context.actor.id) throw new Failure(403, 'TASK_OWNER_REQUIRED', '只有当前负责人可以提交完成结果');
+    if (task.automation_rule === removalReviewRule && a.result_kind !== removalReviewResult)
+      throw new Failure(400, 'COMMITTEE_DECISION_REQUIRED', '请在执委会作出裁决后登记结果再交付；等待裁决期间可在任务中记录进展');
+    if (a.result_kind === removalReviewResult && task.automation_rule !== removalReviewRule)
+      throw new Failure(400, 'INVALID_REMOVAL_REVIEW_RESULT', '该结论只适用于自动发起的清退复核任务');
     if (taskRequiresObservation(task) && !a.references.length) throw new Failure(400, 'OBSERVATION_REFERENCE_REQUIRED', observationRequiredMessage);
     await validateReferences(context, task, a.references);
     const needsFresh = taskRequiresObservation(task),
