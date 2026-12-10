@@ -4,8 +4,7 @@ import { command, requestId, type Source } from './commands.ts';
 import { Failure, now, uid, type Actor, type Env } from './types.ts';
 import { planArchiveEffects, preparePersonnelTask } from '../rules/archive-lifecycle.ts';
 import { TagState } from './tag-state.ts';
-import {hasVotingRights} from './voting.ts';
-import {memberArchiveSql} from '../rules/person-identity.ts';
+import {hasVotingRights, votingMemberSql} from './voting.ts';
 export const recognitionReadInput = z.object({
   archive_id: z.uuid()
 }).strict();
@@ -30,14 +29,13 @@ type Round = {
   task_id: string | null;
   legacy: number;
 };
-const eligibleSql = `SELECT a.id FROM archives a JOIN members m ON m.id=a.linked_account_id WHERE a.linked_account_id=? AND ${memberArchiveSql()} AND a.closed=0 AND a.deleted=0 AND m.frozen=0 AND m.identity_kind='human'`;
 export class PersonnelRecognition {
   constructor(readonly env: Env, readonly actor: Actor, readonly source: Source) {}
   stmt(sql: string, ...args: unknown[]) {
     return this.env.DB.prepare(sql).bind(...args);
   }
   async identity() {
-    return this.stmt(eligibleSql, this.actor.id).first<{
+    return this.stmt(votingMemberSql, this.actor.id).first<{
       id: string;
     }>();
   }
@@ -131,7 +129,7 @@ export class PersonnelRecognition {
         id = uid(),
         key = uid(),
         task = trigger ? await preparePersonnelTask(this.stmt.bind(this), archive.id, '人事审核', new Date(Date.parse(at) + 7 * 86400000).toISOString()) : null;
-      const statements = [archives.guard(archive.id, archive.version, key), this.stmt(`INSERT INTO mutation_guards VALUES(?,CASE WHEN EXISTS(${eligibleSql} AND a.id=?) AND EXISTS(SELECT 1 FROM observations WHERE id=? AND archive_id=? AND content_version=? AND deleted=0) THEN 1 ELSE 0 END)`, key + ':eligibility', this.actor.id, member.id, a.observation_id, a.archive_id, a.content_version)];
+      const statements = [archives.guard(archive.id, archive.version, key), this.stmt(`INSERT INTO mutation_guards VALUES(?,CASE WHEN EXISTS(${votingMemberSql} AND a.id=?) AND EXISTS(SELECT 1 FROM observations WHERE id=? AND archive_id=? AND content_version=? AND deleted=0) THEN 1 ELSE 0 END)`, key + ':eligibility', this.actor.id, member.id, a.observation_id, a.archive_id, a.content_version)];
       if (!existing) statements.push(this.stmt("INSERT INTO personnel_recognition_rounds(id,archive_id,number,state,created_at) VALUES(?,?,?,'collecting',?)", roundId, archive.id, number, at));
       statements.push(this.stmt('INSERT INTO personnel_recognitions(id,round_id,member_archive_id,account_id,observation_id,content_version,month,slot,created_at) VALUES(?,?,?,?,?,?,?,?,?)', id, roundId, member.id, this.actor.id, a.observation_id, a.content_version, month, slot, at));
       if (trigger && task) {
@@ -208,7 +206,7 @@ export class PersonnelRecognition {
         key = uid(),
         at = now();
       if (archive.deleted) throw new Failure(409, 'ARCHIVE_DELETED', '档案已删除，认可仅保留历史');
-      const statements = [archives.guard(archive.id, archive.version, key, false), this.stmt(`INSERT INTO mutation_guards VALUES(?,CASE WHEN EXISTS(${eligibleSql} AND a.id=?) THEN 1 ELSE 0 END)`, key + ':eligibility', this.actor.id, member.id), this.stmt('UPDATE personnel_recognitions SET withdrawn_at=? WHERE id=?', at, a.id), this.stmt('UPDATE archives SET version=version+1 WHERE id=?', archive.id), archives.event(archive.id, 'personnel.recognition_withdrawn', null, {
+      const statements = [archives.guard(archive.id, archive.version, key, false), this.stmt(`INSERT INTO mutation_guards VALUES(?,CASE WHEN EXISTS(${votingMemberSql} AND a.id=?) THEN 1 ELSE 0 END)`, key + ':eligibility', this.actor.id, member.id), this.stmt('UPDATE personnel_recognitions SET withdrawn_at=? WHERE id=?', at, a.id), this.stmt('UPDATE archives SET version=version+1 WHERE id=?', archive.id), archives.event(archive.id, 'personnel.recognition_withdrawn', null, {
         recognition_id: a.id,
         task_id: v.task_id
       }, at, v.observation_id)];

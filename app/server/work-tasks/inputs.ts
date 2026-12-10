@@ -37,7 +37,7 @@ export const workTaskAssignInput = z.object({
 export const workTaskCompleteInput = z.object({
   id: z.uuid(),
   expected_version: expectedVersion,
-  result_kind: z.enum(['completed', 'continue', 'not_suitable', 'unable_to_contact', 'joined', 'discarded', 'audit_passed', 'onboarding_completed']),
+  result_kind: z.enum(['completed', 'continue', 'not_suitable', 'unable_to_contact', 'joined', 'discarded', 'audit_passed', 'onboarding_completed', 'removal_review_decided']),
   result_text: z.string().trim().min(1).max(5000),
   next_contact_at: z.string().datetime().optional(),
   references: z.array(workTaskCommentReferenceInput).max(20).default([]),

@@ -1,4 +1,5 @@
 import {PersonnelRecognitionScope} from '../PersonnelRecognition';
+import {MemberRemovalReview} from './MemberRemovalReview';
 import { ArchiveQuickAction } from "../ArchiveQuickAction";
 import { ArchiveTasks } from "../ArchiveTasks";
 import { ArchiveEditButton } from "../../ui/Workspace";
@@ -128,6 +129,8 @@ export function ArchiveDetail({
     <ArchiveTasks canCreate={!archive.closed && !archive.deleted} key={archive.id} archiveId={archive.id} archiveVersion={archive.version} hasHistory={archive.has_closed_tasks} actor={actor} onChanged={onChanged} onOpenArchive={onOpenTaskArchive} />
     <ObservationSection focus={focus} actor={actor} archive={archive} onChanged={onChanged} />
    </PersonnelRecognitionScope>
+   {isMemberArchive(archive) && !archive.deleted &&
+    <MemberRemovalReview key={archive.id} id={archive.id} name={archive.name} version={archive.version} onChanged={onChanged} />}
 
   </ArchiveReadingScope.Provider>}
  </DetailFrame>;

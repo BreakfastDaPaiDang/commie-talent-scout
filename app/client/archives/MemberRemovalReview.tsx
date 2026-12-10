@@ -1,0 +1,117 @@
+import React, {useEffect, useRef, useState, type FormEvent} from 'react';
+import type {RemovalReviewSummary} from '../../shared/member-removal-review';
+import {RemovalReviewFields, RemovalReviewPanel} from '../../ui/MemberRemovalReview';
+import {api} from '../api';
+import {PageError} from '../ConnectionPages';
+import {Modal, ModalActions} from '../Modal';
+import type {ObservationOption} from '../work-tasks/TaskDelivery';
+
+export function MemberRemovalReview({id, name, version, onChanged}: {id: string; name: string; version: number; onChanged: () => void}) {
+  const [summary, setSummary] = useState<RemovalReviewSummary | null>(null);
+  const [error, setError] = useState('');
+  const [revision, setRevision] = useState(0);
+  const [formRound, setFormRound] = useState<number | null>(null);
+  const refresh = () => setRevision(value => value + 1);
+
+  useEffect(() => {
+    let active = true;
+    setError('');
+    api<RemovalReviewSummary>('/member-removal-review/' + id).then(value => {
+      if (active) setSummary(value);
+    }).catch(error => {
+      if (active) setError(error.message);
+    });
+    return () => { active = false; };
+  }, [id, version, revision]);
+  const expires = summary?.round && !summary.round.task_id ? summary.round.expires_at : null;
+  useEffect(() => {
+    if (!expires) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function schedule() {
+      const remaining = Date.parse(expires!) - Date.now();
+      timer = setTimeout(remaining > 86400000 ? schedule : refresh, Math.min(86400000, Math.max(1000, remaining + 100)));
+    }
+    schedule();
+    return () => clearTimeout(timer);
+  }, [expires]);
+
+  return <>
+    <PageError error={error} retry={refresh} />
+    {summary && <RemovalReviewPanel summary={summary} onRetry={refresh} onPropose={() => setFormRound(summary.round_number)} />}
+    {formRound !== null && <ProposalForm id={id} name={name} round={formRound}
+      onClose={() => setFormRound(null)} onSubmitted={() => {
+        setFormRound(null);
+        refresh();
+        onChanged();
+      }} />}
+  </>;
+}
+
+function ProposalForm({id, name, round, onClose, onSubmitted}: {
+  id: string; name: string; round: number; onClose: () => void; onSubmitted: () => void;
+}) {
+  const [observations, setObservations] = useState<ObservationOption[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [selected, setSelected] = useState('');
+  const [reason, setReason] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const sequence = useRef(0);
+  const attempts = useRef(new Map<string, string>());
+
+  async function load(before?: string) {
+    const request = ++sequence.current;
+    setLoading(true);
+    setLoadError('');
+    try {
+      const data = await api<{observations: ObservationOption[]; next_cursor: string | null}>('/observations?' +
+        new URLSearchParams({archive_id: id, deleted: 'false', limit: '20', ...(before ? {before} : {})}));
+      if (request !== sequence.current) return;
+      setObservations(old => before ? [...old, ...data.observations.filter(o => !old.some(known => known.id === o.id))] : data.observations);
+      setCursor(data.next_cursor);
+    } catch (error) {
+      if (request === sequence.current) setLoadError((error as Error).message);
+    } finally {
+      if (request === sequence.current) setLoading(false);
+    }
+  }
+  useEffect(() => {
+    void load();
+    return () => { sequence.current++; };
+  }, [id]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const evidence = observations.find(observation => observation.id === selected);
+    if (!evidence || !reason.trim() || busy) return;
+    setBusy(true);
+    setError('');
+    const input = {archive_id: id, round_number: round, observation_id: evidence.id, content_version: evidence.content_version, reason: reason.trim()};
+    const fingerprint = JSON.stringify(input), request_id = attempts.current.get(fingerprint) ?? crypto.randomUUID();
+    attempts.current.set(fingerprint, request_id);
+    try {
+      await api('/member-removal-review/propose', {...input, request_id});
+      onSubmitted();
+    } catch (error) {
+      const receipt = await api<{status: string}>('/commands/' + request_id).catch(() => null);
+      if (receipt?.status === 'completed') onSubmitted();
+      else setError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <Modal title="提议清退复核" busy={busy} onClose={onClose}><form className="manage-form modal-form" onSubmit={submit}>
+    <RemovalReviewFields name={name} observations={observations} selected={selected} select={setSelected}
+      reason={reason} setReason={setReason} disabled={busy} />
+    {loading && <p role="status">正在读取观察…</p>}
+    {!loading && !loadError && !observations.length && <p>请先在档案中发布可作为依据的观察。</p>}
+    <PageError error={loadError} retry={() => void load(cursor ?? undefined)} />
+    {!loading && cursor && <button type="button" className="text-button" onClick={() => void load(cursor)}>加载更早观察</button>}
+    <PageError error={error} />
+    <ModalActions><button className="button primary" disabled={busy || !selected || !reason.trim()}>
+      {busy ? '正在提交…' : '提交提议'}
+    </button></ModalActions>
+  </form></Modal>;
+}

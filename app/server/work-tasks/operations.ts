@@ -1,4 +1,5 @@
 import { WorkRecommendations } from "../work-recommendations.ts";
+import { removalReviewRule } from '../../shared/member-removal-review.ts';
 import { followUpTaskSql } from "../follow-up-tasks.ts";
 import { WorkTaskLabels } from "../work-task-labels.ts";
 import { taskPriorityDefaults, reopenableTaskStates } from "../../rules/task-policy.ts";
@@ -402,6 +403,7 @@ export async function reopenTask(context: ServiceContext, input: unknown) {
   }, async () => {
     const task = await getTask(context, a.id, a.expected_version);
     if (await context.stmt('SELECT 1 FROM personnel_recognition_rounds WHERE task_id=? AND legacy=0',task.id).first()) throw new Failure(409,'NEW_RECOGNITION_ROUND_REQUIRED','此轮审核已结束，需重新收集三名社员认可，不能复用旧任务');
+    if (task.automation_rule === removalReviewRule) throw new Failure(409, 'NEW_REMOVAL_REVIEW_ROUND_REQUIRED', '此轮复核已结束，如需复核请重新收集提议');
     if (!(reopenableTaskStates as readonly string[]).includes(task.status)) throw new Failure(409, 'TASK_NOT_REOPENABLE', '只有已关闭的任务可以重新开启');
     if (task.archive_id) {
       const archive = await context.stmt('SELECT closed,deleted FROM archives WHERE id=?', task.archive_id).first<{

@@ -14,6 +14,8 @@ import { referenceVisibility, visibleReference } from './references.ts';
 import { getTask, taskRoundStartedSql, ownerRoundObservationSql } from './records.ts';
 import { readTaskHistory } from './history.ts';
 import { readReviewRecognition } from './recognition.ts';
+import { MemberRemovalReview } from '../member-removal-review.ts';
+import { removalReviewRule } from '../../shared/member-removal-review.ts';
 import { workTaskListInput } from './inputs.ts';
 import { type Row } from './model.ts';
 export async function listTasks(context: ServiceContext, input: unknown = {}) {
@@ -99,7 +101,7 @@ export async function listTasks(context: ServiceContext, input: unknown = {}) {
       status: String(task.status),
       deadline_at: String(task.deadline_at)
     }, now());
-    task.initiator_name = task.initiator_name ?? '未知发起人';
+    task.initiator_name ??= task.initiator_kind === 'system' ? '系统' : '未知发起人';
     const visibleRefs = JSON.parse(String(task.visible_result_references_json)) as unknown[];
     task.result_references = visibleRefs;
     task.result_references_restricted = visibleRefs.length !== JSON.parse(String(task.result_references_json)).length;
@@ -211,7 +213,7 @@ export async function getTaskDetail(context: ServiceContext, id: string) {
     label_keys: labelKeys,
     labels: labelKeys.map(key => labelNames.get(key) ?? taskLabelDisplay(key)),
     overdue: taskOverdue(task, now()),
-    initiator_name: initiator?.name ?? '未知发起人',
+    initiator_name: initiator?.name ?? (task.initiator_kind === 'system' ? '系统' : '未知发起人'),
     initiator_version: initiator && 'version' in initiator ? initiator.version : null,
     result_references: visibleResultRefs,
     result_references_restricted: visibleResultRefs.length !== resultRefs.length
@@ -224,7 +226,7 @@ export async function getTaskDetail(context: ServiceContext, id: string) {
   delete (safeTask as {
     labels_json?: string;
   }).labels_json;
-  const [events, comments, recognition] = await Promise.all([readTaskHistory(context, {
+  const [events, comments, recognition, removalReview] = await Promise.all([readTaskHistory(context, {
     id,
     section: 'events'
   }), readTaskHistory(context, {
@@ -232,6 +234,8 @@ export async function getTaskDetail(context: ServiceContext, id: string) {
     section: 'comments'
   }), context.source === 'mcp' && task.kind === 'audit' && task.source === 'rule' && archive
     ? readReviewRecognition(context, id, archive.id, archives.url(archive))
+    : null, archive && task.automation_rule === removalReviewRule
+    ? new MemberRemovalReview(context.env, context.actor, context.source).taskDetails(id, archive.id, archives.url(archive))
     : null]);
   return {
     task: safeTask,
@@ -239,6 +243,7 @@ export async function getTaskDetail(context: ServiceContext, id: string) {
     comments: comments.items,
     events_next_cursor: events.next_cursor,
     comments_next_cursor: comments.next_cursor,
-    ...(recognition ? { personnel_recognition: recognition } : {})
+    ...(recognition ? { personnel_recognition: recognition } : {}),
+    ...(removalReview ? { member_removal_review: removalReview } : {})
   };
 }

@@ -8,6 +8,9 @@ type Account = {id:string; name:string; frozen:number; identity_kind:string; mem
 type Accepted = {account:string; document_id:string; version_id:string; at:string; title:string};
 type Knowledge = {accepted:Accepted[]; adopted:number; pending:number};
 
+export const votingMemberSql = `SELECT a.id FROM archives a JOIN members m ON m.id=a.linked_account_id
+  WHERE a.linked_account_id=? AND ${memberArchiveSql()} AND a.closed=0 AND a.deleted=0 AND m.frozen=0 AND m.identity_kind='human'`;
+
 async function knowledgeFacts(env:Env, actor:Actor, all:boolean, at:string):Promise<Knowledge> {
   if(!env.CATALOG || !env.CATALOG_ORIGIN) throw new Failure(503,'KNOWLEDGE_UNAVAILABLE','暂时无法核对知识贡献，请稍后重试');
   const url=new URL('/api/voting-contributions',catalogOrigin(env));

@@ -53,7 +53,7 @@ export function VotingStatistics({load,revision}:{load:()=>Promise<VotingOvervie
         `上次达标于 ${r.lastQualified}。本月还差 ${gap} 分。${monthDistance(r.lastQualified!,r.month)===2?'若本月末仍未达标，下月 1 日失去资格。':''}`:
         `再得 ${gap} 分即可取得三项投票权。`}</p>}
       <ul className="vote-rights"><li><a href="/people">入社审核提议<span>→</span></a></li>
-        <li>社员清退复核提议<small>待开放</small></li>
+        <li><a href="/members">社员清退复核提议<span>→</span></a></li>
         <li><a href="/knowledge?scope=public">知识库认可投票<span>→</span></a></li></ul>
       <div className="vote-notes"><VotingEvidence record={r} personal/><details><summary>计分规则</summary><p>每月按北京时间计分。补充有实际内容的观察得 1 分，同一人同一档案每月一次。新建外部人物或组织档案，连续开启满 30 天得 1 分。完成 P2 任务得 1 分，P1 或 P0 得 2 分。自己提交的人事组或全组织知识条目、修订获采纳得 2 分。</p>
     <p>同一次跟进取较高分，已经计分的只补差额。投票本身不计分。满 {r.threshold} 分立即取得或恢复资格；连续两个自然月在月末未达标，次月 1 日失去资格。</p></details></div>

@@ -116,7 +116,7 @@ export function PersonnelRecognitionScope({
     select
   }}>{archive.type === 'person' && archive.person_role !== 'member' && !archive.deleted && <>
     <PageError error={!selected && !withdrawing ? error : ''} retry={() => setRetry(n => n + 1)} />
-    {summary && <RecognitionSummary count={summary.count} required={summary.required} previousRound={summary.round?.state === 'closed'}
+    {summary && <RecognitionSummary count={summary.count} required={summary.required} previousRound={summary.round?.state === 'closed'} showEmpty={!summary.round && !archive.closed}
       voters={votes.filter(v => !v.withdrawn_at && !v.evidence_deleted)} reviewTask={reviewTask}>
       {votes.length > 0 && <ul className="recognition-votes">{votes.map(v => <li key={v.id}>
         <RecognitionIdentity name={v.name} avatarSrc={v.avatarSrc} avatarFallbackSrc={v.avatarFallbackSrc} />

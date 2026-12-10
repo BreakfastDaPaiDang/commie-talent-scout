@@ -91,6 +91,16 @@ try{await server.listen();await sharedServer.listen();browser=await chromium.lau
  assert.ok(await shared.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await shared.getByRole('button',{name:'发布记录',exact:false}).click();
  await recognition.getByText('2/3 人',{exact:true}).waitFor();
+ await shared.goto('http://127.0.0.1:5193/?member-removal-review=1');
+ const removal = shared.getByRole('region',{name:'清退复核',exact:true});
+ await removal.getByText('0/3 人',{exact:true}).waitFor();
+ await removal.getByRole('button',{name:'提议复核'}).click();
+ const proposal = shared.getByRole('dialog',{name:'提议清退复核'});
+ await proposal.getByLabel('观察依据').selectOption({index:1});
+ await proposal.getByLabel('提议理由').fill('虚构原型提议');
+ await proposal.getByRole('button',{name:'提交提议'}).click();
+ await removal.getByText('1/3 人',{exact:true}).waitFor();
+ assert.ok(await shared.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  writeFileSync(resolve(out,'report.json'),JSON.stringify({revision,reports,errors,apiRequests},null,2));console.log(JSON.stringify({reports,errors},null,2));assert.deepEqual(errors,[]);assert.ok(reports.every(r=>!r.overflow&&r.differences.length===0&&r.prototypeDifferences.length===0),'live workspace matches approved geometry/type at every breakpoint');
  await live.setViewportSize({width:1440,height:1080});await live.getByRole('button',{name:'展开阅读视图',exact:true}).click();assert.equal(await live.locator('.main-panel').isVisible(),false);await live.getByRole('button',{name:'收起阅读视图',exact:true}).click();assert.equal(await live.locator('.main-panel').isVisible(),true);
  await live.getByRole('tab',{name:'全部动态',exact:true}).focus();await live.keyboard.press('ArrowRight');assert.equal(await live.getByRole('tab',{name:'观察记录',exact:true}).getAttribute('aria-selected'),'true');await live.keyboard.press('Home');
