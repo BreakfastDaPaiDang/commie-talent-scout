@@ -351,7 +351,7 @@ export function Detail({ w }) {
           </section>
           </div>
           {recognitionEvidence!==null&&<Modal title="认可此人" onClose={()=>setRecognitionEvidence(null)}>
-            <div className="manage-form"><ObservationEvidenceSelect observations={evidenceOptions} selected={recognitionEvidence} onSelect={setRecognitionEvidence}/></div>
+            <div className="manage-form recognition-evidence-picker"><ObservationEvidenceSelect observations={evidenceOptions} selected={recognitionEvidence} onSelect={setRecognitionEvidence}/></div>
             {selectedEvidence&&<RecognitionConfirmation name={entity.name} version={selectedEvidence.content_version} remaining={2} limit={2}
               excerpt={selectedEvidence.body.slice(0,600)||'图片观察'}/>}
             <ModalActions><button className="button primary" disabled={!selectedEvidence} onClick={()=>{

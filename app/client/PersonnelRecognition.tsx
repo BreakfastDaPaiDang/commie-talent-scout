@@ -143,7 +143,7 @@ export function PersonnelRecognitionScope({
       setChoosing(false);
       setWithdrawing(false);
       setError('');
-    }}>{choosing && <div className="manage-form">
+    }}>{choosing && <div className="manage-form recognition-evidence-picker">
       <ObservationEvidencePicker archiveId={archive.id} selected={selected} onSelect={select} disabled={busy} />
     </div>}
     {withdrawing ? <p>撤回对 {archive.name} 的认可。本月额度不退回，本轮不能再次认可；已经发起的审核任务会保留并通知负责人。</p> : selected && <>

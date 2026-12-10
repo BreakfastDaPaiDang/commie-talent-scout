@@ -71,7 +71,7 @@ export function RecognitionButton({
   return <button type="button" className="recognition-button" onClick={onClick} disabled={disabled}>认可此人</button>;
 }
 export function RecognitionStartButton({onClick}: {onClick: () => void}) {
-  return <button className="recognition-disclosure recognition-start" type="button" onClick={onClick}>进行认可</button>;
+  return <button className="recognition-start" type="button" onClick={onClick}>进行认可<Icon name="arrow" size={15} /></button>;
 }
 export function RecognitionConfirmation({
   name,

@@ -85,6 +85,57 @@
 .recognition-task { color: var(--recognition-review-text, var(--ink)); font-weight: 650; }
 .recognition-actions > *:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; }
 
+.recognition-bar:has(.recognition-start) {
+  min-height: 64px;
+  padding: 8px 10px 8px 16px;
+  border-color: transparent;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--theme-warm-soft, #f4f0ec) 72%, var(--paper));
+}
+.recognition-bar:has(.recognition-start) .recognition-heading {
+  gap: 10px;
+  font-size: 15px;
+}
+.recognition-bar:has(.recognition-start) .recognition-heading > strong { font-weight: 650; }
+.recognition-bar:has(.recognition-start) .recognition-count {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.recognition-bar:has(.recognition-start) .recognition-count strong { color: inherit; font-weight: 650; }
+.recognition-actions > .recognition-start {
+  gap: 8px;
+  justify-content: center;
+  padding-inline: 15px 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: .015em;
+}
+.recognition-actions > .recognition-start:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--ink) 88%, var(--paper));
+  text-decoration: none;
+}
+.recognition-start:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.recognition-evidence-picker {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--theme-warm-soft, #f4f0ec) 72%, var(--paper));
+}
+.recognition-evidence-picker label { font-size: 14px; font-weight: 650; }
+.recognition-evidence-picker select {
+  min-height: 44px;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
 .recognition-votes { list-style: none; padding: 0; margin: 4px 0 0; }
 .recognition-votes li {
   display: flex;

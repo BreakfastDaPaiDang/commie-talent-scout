@@ -62,11 +62,19 @@ try{
  const start=summary.getByRole('button',{name:'进行认可',exact:true});
  await summary.getByText('0/3 人',{exact:true}).waitFor();
  await start.waitFor();
+ await page.evaluate(()=>document.fonts.ready);
  await page.screenshot({path:out+'/recognition-zero-1440.png',animations:'disabled'});
  const contrastChecks=[];
  for(const width of [1440,390,320]){
   await page.setViewportSize({width,height:width<600?844:1000});
-  if(width===390)await page.screenshot({path:out+'/recognition-zero-390.png',animations:'disabled'});
+  assert.ok((await start.boundingBox()).height>=44);
+  assert.ok(await summary.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  for(const theme of ['light','night']){
+   await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+   assert.ok(await contrastRatio(start)>=4.5,`recognition button contrast in ${theme}`);
+   if(width===390)await page.screenshot({path:out+`/recognition-zero-390${theme==='night'?'-night':''}.png`,animations:'disabled'});
+  }
+  await page.evaluate(()=>document.documentElement.dataset.theme='light');
   await (width===1440?page.getByRole('button',{name:'认可此人',exact:true}):start).click();
   const dialog=page.getByRole('dialog',{name:'认可此人',exact:true});
   await dialog.waitFor();
