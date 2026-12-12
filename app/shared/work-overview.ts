@@ -1,10 +1,10 @@
 import type {Resource} from './resources.ts';
 export const experienceTypes = [
- {id:'contact',label:'接触',color:'#c84640',tint:'#f2ada4'},
- {id:'review',label:'审核',color:'#d5a119',tint:'#f1d178'},
- {id:'onboarding',label:'对接',color:'#b77a60',tint:'#deb09a'},
- {id:'member',label:'社员',color:'#8c8177',tint:'#f2efeb'},
- {id:'friend',label:'社外联系',color:'#9b687d',tint:'#f6edf1'},
+ {id:'contact',label:'接触',color:'#e14236',tint:'#fce3e0'},
+ {id:'review',label:'审核',color:'#e2a01c',tint:'#fff0c8'},
+ {id:'onboarding',label:'对接',color:'#457ecb',tint:'#deebfc'},
+ {id:'member',label:'社员',color:'#219680',tint:'#d9f2ec'},
+ {id:'friend',label:'社外联系',color:'#9670bc',tint:'#f0e5fa'},
 ] as const;
 export type ExperienceType=typeof experienceTypes[number]['id'];
 export const dayMs=86400000;

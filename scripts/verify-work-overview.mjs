@@ -15,6 +15,9 @@ import {randomUUID} from 'node:crypto';
 import {createServer as createViteServer} from 'vite';
 import {chromium} from 'playwright-core';
 import {fixture} from '../tests/d1-fixture.mjs';
+import {fixture as knowledgeFixture} from '../knowledge/tests/fixture.mjs';
+import knowledgeWorker from '../knowledge/src/index.ts';
+import {KnowledgeWorkspace} from '../knowledge/src/workspace.ts';
 import worker from '../app/server/index.ts';
 import {digest} from '../app/server/types.ts';
 import {hashPassword} from '../app/server/password.ts';
@@ -37,9 +40,31 @@ for(const g of demo.gaps)f.sqlite.prepare('INSERT INTO work_overview_gaps(id,pur
 const root=resolve('dist'),mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2'};
 f.env.ASSETS={async fetch(request){const pathname=decodeURIComponent(new URL(request.url).pathname);const file=resolve(root,'.'+pathname);if(!file.startsWith(root))return new Response('',{status:404});const target=existsSync(file)&&extname(file)?file:resolve(root,'index.html');return new Response(readFileSync(target),{headers:{'Content-Type':mime[extname(target)]??'application/octet-stream'}});}};
 const pending=[];
+f.actor.name=demo.people.find(p=>p.person_role==='member').name;
+f.sqlite.prepare("UPDATE members SET name=? WHERE id=?").run(f.actor.name,f.actor.id);
+f.sqlite.prepare("UPDATE archives SET linked_account_id=? WHERE person_role='member'").run(f.actor.id);
+const k=knowledgeFixture();
+const knowledgeEnv={ENVIRONMENT:'staging',KNOWLEDGE_DB:k.db,APP_ORIGIN:'https://knowledge.example',IDENTITY_ORIGIN:'https://identity.example',
+ IDENTITY:{fetch:req=>worker.fetch(req,f.env,{waitUntil:promise=>pending.push(promise)})}};
+f.env.CATALOG_ORIGIN=knowledgeEnv.APP_ORIGIN;
+f.env.CATALOG={fetch:req=>knowledgeWorker.fetch(req,knowledgeEnv,{waitUntil:promise=>pending.push(promise)})};
+const reviewers=k.actors.slice(0,3).map(actor=>new KnowledgeWorkspace(k.db,actor,k.clock));
+const author=reviewers[0];
+for(const name of ['审核','入社','协作']){
+ const tag=await author.editCategory({name,definition:'',request_id:randomUUID()});
+ for(const reviewer of reviewers)await reviewer.approveTag({id:tag.proposal_id,request_id:randomUUID()});
+}
+for(const [title,category] of [['交流准备','审核'],['作品整理','审核'],['跟进分工','入社'],['首次交流如何提问','审核'],['对接工作清单','入社'],['项目分工与交接','协作']]){
+ k.advance(86400000);
+ const branch=await author.createBranch({name:title,visibility:'private',request_id:randomUUID()});
+ const doc=await author.save({branch_id:branch.id,expected_version:branch.version,title,body:'虚构验收材料',category,kind:'方法',message:'建立验收文档',request_id:randomUUID()});
+ const version=await author.document(branch.id,doc.id);
+ const merge=await author.submitReview({branch_id:branch.id,expected_version:doc.version,document_id:doc.id,version_id:version.id,reason:'虚构验收材料',request_id:randomUUID()});
+ for(const reviewer of reviewers)await reviewer.approve({id:merge.id,head_id:merge.head_id,request_id:randomUUID()});
+}
 const server=createServer(async(req,res)=>{try{const chunks=[];for await(const c of req)chunks.push(c);const body=Buffer.concat(chunks);const request=new Request(base+req.url,{method:req.method,headers:req.headers,...(body.length?{body}: {})});const response=await worker.fetch(request,f.env,{waitUntil:p=>pending.push(p.catch(()=>{}))});res.writeHead(response.status,Object.fromEntries(response.headers));res.end(Buffer.from(await response.arrayBuffer()));}catch(e){res.writeHead(500);res.end(String(e));}});
 await new Promise(r=>server.listen(8796,'127.0.0.1',r));
-const preview=await createViteServer({configFile:false,root:resolve('prototypes/frontend'),publicDir:resolve('public'),resolve:{dedupe:['react','react-dom']},server:{host:'127.0.0.1',port:5196,strictPort:true,fs:{allow:[resolve('.')]}}});await preview.listen();
+const preview=await createViteServer({configFile:false,root:resolve('prototypes/frontend'),cacheDir:resolve('tmp/overview-verification-vite'),publicDir:resolve('public'),resolve:{dedupe:['react','react-dom']},server:{host:'127.0.0.1',port:5196,strictPort:true,fs:{allow:[resolve('.')]}}});await preview.listen();
 const browser=await chromium.launch({channel:'msedge',headless:true});
 const context=await browser.newContext({viewport:{width:1440,height:1080}});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await context.addCookies([{name:'cts_session',value:token,url:base}]);
@@ -56,6 +81,29 @@ async function assertForecastAxis(view){
  await axis.scrollIntoViewIfNeeded();const box=await axis.boundingBox();await page.mouse.move(box.x+7+(box.width-14)*14/30,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+7+(box.width-14)*21/30,box.y+box.height/2,{steps:8});await page.mouse.up();assert.equal(await axis.inputValue(),'21');
  await axis.focus();await axis.press('ArrowLeft');assert.equal(await axis.inputValue(),'20');assert.match(await axis.getAttribute('aria-valuetext'),/^20天后/);await axis.press('Enter');await page.getByRole('dialog',{name:'20天后待跟进',exact:true}).waitFor();await page.keyboard.press('Escape');
  await chart.getByRole('button',{name:'7天后',exact:true}).click();await chart.screenshot({path:out+'/forecast-axis-'+view+'.png'});assert.equal(await chart.evaluate(el=>el.scrollWidth>el.clientWidth),false);
+ const plot=await chart.locator('.wo-plot').boundingBox();
+ const ticks=(await chart.locator('.wo-grid-line span').allTextContents()).map(Number);
+ assert.equal(ticks[0],0);
+ assert.ok(ticks.length>=3&&ticks.every((v,i)=>Number.isInteger(v)&&v===i*ticks[1]&&ticks[1]>0));
+ const selected=await chart.locator('.wo-crosshair').boundingBox();
+ const total=(await chart.locator('.wo-breakdown b').allTextContents()).reduce((n,v)=>n+Number(v),0);
+ assert.match(await axis.getAttribute('aria-valuetext'),new RegExp('^7天后，'+total+'\\D'));
+ assert.ok(Math.abs(selected.x-plot.x-plot.width*7/30)<1);
+ assert.ok(Math.abs(selected.height-plot.height*total/ticks.at(-1))<1);
+ const list=await chart.locator('.wo-forecast-selection').boundingBox();
+ assert.ok(list.y+list.height<=plot.y);
+ const library=page.getByRole('region',{name:'知识库',exact:true});
+ await library.locator('.wo-documents a').first().waitFor({timeout:5000});
+ assert.deepEqual(await library.locator('.wo-tag-bars b').allTextContents(),['3','2','1']);
+ assert.equal(await library.locator('.wo-documents a').count(),3);
+ assert.match(await library.locator('.wo-documents a').first().getAttribute('href'),/^\/knowledge\?document=.+&scope=main$/);
+ await library.screenshot({path:out+'/knowledge-'+view+'.png'});
+ assert.equal(await library.evaluate(el=>el.scrollWidth>el.clientWidth),false);
+ assert.equal(await chart.locator('.wo-forecast g').count(),31);
+ await chart.locator('.wo-forecast').click({position:{x:plot.width/3,y:plot.height/2}});
+ assert.equal(await axis.inputValue(),'10');
+ await chart.getByRole('button',{name:'7天后',exact:true}).click();
+ await page.locator('.wo-main').screenshot({path:out+'/entry-'+view+'.png'});
 }
 
 try{
@@ -66,10 +114,38 @@ try{
  assert.ok((await page.locator('.wo-ruler span').allTextContents()).every(s=>/^\d+天$/.test(s)));assert.ok((await page.locator('.wo-segment-head em').allTextContents()).every(s=>/^(\d+天|不足 1 天)$/.test(s)));
  await page.screenshot({path:out+'/desktop-4x3.png',fullPage:true});
  await assertForecastAxis('desktop');
+ await page.setViewportSize({width:320,height:850});
+ await page.evaluate(()=>document.documentElement.dataset.theme='night');
+ for(const card of ['wo-main','wo-knowledge','wo-prediction']){
+   const region=page.locator('.'+card);
+   assert.equal(await region.evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+   await region.screenshot({path:out+'/'+card+'-night.png'});
+ }
+ assert.equal(await page.locator('.wo-forecast-axis input').evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+ assert.ok(await page.locator('.wo-segment').evaluateAll(items=>items.every(el=>{
+   const style=getComputedStyle(el);
+   return style.backgroundColor!==style.getPropertyValue('--wo-tint')&&Number(style.backgroundColor.match(/\d+/)[0])<130;
+ })));
+ await page.evaluate(()=>document.documentElement.dataset.theme='light');
+ await page.setViewportSize({width:1440,height:1080});
+ const stages=page.getByRole('group',{name:'按当前阶段筛选档案'});
+ assert.equal(await stages.locator('button b').first().innerText(),'4');
+ await page.getByLabel('仅看社员').check();
+ assert.equal(await page.locator('.wo-row').count(),4);
+ assert.equal(await page.locator('.wo-breakdown b').innerText(),'1');
+ await page.getByRole('button',{name:'查看7天后待跟进名单'}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'苏青',exact:true}).waitFor();
+ await page.keyboard.press('Escape');
+ await stages.getByRole('button',{name:/接触/}).click();
+ assert.equal(await page.locator('.wo-row').count(),2);
+ await stages.getByRole('button',{name:/全部/}).click();
+ assert.equal(await page.locator('.wo-row').count(),4);
+ await page.getByRole('button',{name:'资源与缺口',exact:true}).click();
  await page.getByRole('button',{name:'可接收人数',exact:true}).click();assert.equal(await page.getByRole('button',{name:'可接收人数',exact:true}).getAttribute('aria-pressed'),'true');await page.locator('.wo-visuals').screenshot({path:out+'/capacity-and-forecast.png'});
  await page.getByRole('link',{name:'资源工具',exact:true}).click();await page.getByRole('heading',{name:'资源工具',exact:true}).waitFor();await page.screenshot({path:out+'/resource-tool-desktop.png',fullPage:true});assert.equal((await fetch(base+'/api/resources')).status,401);await page.getByRole('button',{name:'＋ 新建资源',exact:true}).click();
  await page.getByLabel('资源名称',{exact:true}).fill('界面验证资源');await page.getByLabel('资源类型',{exact:true}).fill('共享设备');await page.getByLabel('用途',{exact:true}).fill('录音、直播支持');assert.equal(await page.locator('.wo-purposes').count(),0);await page.getByLabel('可接收人数',{exact:true}).fill('12');
  await page.screenshot({path:out+'/resource-form-desktop.png',fullPage:true});let resourceDropped=false;await page.route('**/api/resources/save',async route=>{if(!resourceDropped){resourceDropped=true;await route.fetch();await route.abort('failed');}else await route.continue();});await page.getByRole('button',{name:'保存',exact:true}).click();await page.getByRole('dialog').waitFor({state:'detached'});await page.unroute('**/api/resources/save');assert.equal(f.sqlite.prepare('SELECT count(*) n FROM work_overview_resources WHERE name=?').get('界面验证资源').n,1);await page.reload();await page.getByRole('searchbox',{name:'搜索资源',exact:true}).fill('直播支持');await page.getByRole('button',{name:/界面验证资源/}).click();assert.equal(await page.getByLabel('可接收人数',{exact:true}).inputValue(),'12');assert.equal(await page.getByLabel('用途',{exact:true}).inputValue(),'录音、直播支持');await page.getByLabel('说明',{exact:true}).fill('修改后保留');await page.getByRole('button',{name:'保存',exact:true}).click();await page.getByRole('dialog').waitFor({state:'detached'});await page.goto(base+'/statistics');await page.getByRole('button',{name:'林晓',exact:true}).waitFor();
+ await page.getByRole('button',{name:'资源与缺口',exact:true}).click();
  await page.getByRole('button',{name:'＋ 记录缺口',exact:true}).click();await page.getByLabel('为了完成什么工作').fill('落实一次联系');await page.getByLabel('目前缺什么').fill('需要一位接待人');await page.getByRole('button',{name:'保存',exact:true}).click();await page.getByRole('dialog').waitFor({state:'detached'});await page.getByRole('button',{name:'落实一次联系 需要一位接待人'}).waitFor();
  await page.getByRole('button',{name:/林晓.*第1段/}).click();await page.getByRole('button',{name:'编辑本段落实'}).click();assert.equal(await page.locator('dialog[open]').count(),0);await page.getByLabel('实际行动与落实说明').fill('已经安排沟通');await page.getByRole('button',{name:'已落实',exact:true}).click();await page.locator('.wo-resource-select summary').click();await page.getByLabel('搜索关联资源',{exact:true}).fill('审核');assert.equal(await page.locator('.wo-resource-options label').count(),1);await page.getByLabel('搜索关联资源',{exact:true}).fill('');await page.screenshot({path:out+'/placement-inline-desktop.png',fullPage:true});await page.getByRole('button',{name:'保存落实',exact:true}).click();await page.getByRole('form',{name:'编辑本段落实'}).waitFor({state:'detached'});await page.getByRole('button',{name:'编辑本段落实'}).click();assert.equal(await page.getByLabel('实际行动与落实说明').inputValue(),'已经安排沟通');await page.getByLabel('实际行动与落实说明').fill('此修改应取消');await page.getByRole('button',{name:'取消',exact:true}).click();await page.getByRole('button',{name:'编辑本段落实'}).click();assert.equal(await page.getByLabel('实际行动与落实说明').inputValue(),'已经安排沟通');await page.getByRole('button',{name:'取消',exact:true}).click();await page.keyboard.press('Escape');
  // Drawer: observation -> recommendation -> assigned task, with historical white supply retained.
@@ -138,8 +214,7 @@ try{
  await context.grantPermissions(['clipboard-read','clipboard-write']);await page.getByRole('button',{name:'复制链接',exact:true}).click();await page.getByRole('button',{name:'已复制',exact:true}).waitFor();const copied=await page.evaluate(()=>navigator.clipboard.readText());assert.equal(new URL(copied).searchParams.get('interval'),'day');await page.goto(copied);await page.getByRole('button',{name:'林晓',exact:true}).waitFor();
  // The shared Agent landing page stays usable with the real connection endpoint.
  // Real archive navigation and identity-bound member links, then share both object types.
- const linkedId=randomUUID(),linkedName=f.sqlite.prepare('SELECT name FROM members WHERE id=?').get(f.actor.id).name;
- historicalSql(f,()=>f.sqlite.prepare("INSERT INTO archives(id,type,name,status,person_role,linked_account_id,created_by,created_at,updated_at) VALUES(?,'person',?,'已入伙','member',?,?,?,?)").run(linkedId,linkedName,f.actor.id,f.actor.id,"2020-01-01T00:00:00Z",demo.as_of));
+ const linkedId=demo.people.find(p=>p.person_role==='member').id,linkedName=f.actor.name;
  await page.goto(base+'/statistics');await page.locator('.statistics-self a').waitFor();await page.locator('.statistics-self a').click();await page.locator('.entity-heading h1').filter({hasText:linkedName}).waitFor();assert.equal(new URL(page.url()).searchParams.get('archive'),linkedId);assert.equal(new URL(page.url()).pathname,'/members');
  await page.goto(base+'/statistics');await page.getByRole('button',{name:'林晓',exact:true}).click();await page.locator('.entity-heading h1').filter({hasText:'林晓'}).waitFor();assert.equal(new URL(page.url()).searchParams.get('archive'),demo.people[0].id);
  const shareTask=f.sqlite.prepare('SELECT id FROM work_tasks LIMIT 1').get();assert.ok(shareTask);
@@ -211,4 +286,4 @@ try{
  await verifyFeishuInvitation({page,f,base});
  await verifyTaskCreation({page,base,f,name:linkedName,archiveId:linkedId});
  assert.deepEqual(errors,[]);writeFileSync(out+'/result.json',JSON.stringify({passed:true,desktop:'1440x1080',mobile:'390x844',realHttp:true,sharedPrototype:true,checks:['bright shared Agent entry and ordered guide, desktop/mobile, real copy reuses credential','single four-chart dashboard without filter toolbar; member comparisons directly below trend','weekly PDF and versioned JSON export on desktop/mobile with escaped data and complete charts','copied link opens the same dashboard; weekly export includes all members','forecast axis integrates slider, tick selection, keyboard and list endpoint on desktop/mobile','focused inspector without repeated stage strip or default forms','inline placement editor without modal, desktop/mobile search/save/cancel','drawer observation save with lost response recovery','observation-based recommendations, no duplicate need editor','adoption with owner/evidence survives lost response, mobile full form','review white resource register and resolve','current-round follow-up attempt stays open with next contact','independent specific work creation','independent resource tool: free purposes, create/edit/reload/delete with history preserved','responsive longest-row fit including 1600-day history','pre-membership rows only','manual gaps','phase placement edit/readback','task create archive association and owner assignment','person/org isolation','mobile save','shared prototype'],errors},null,2));console.log('work-overview: desktop/mobile, real HTTP saves and shared prototype passed');
-}catch(error){await page.screenshot({path:out+'/failure.png',fullPage:true});console.error((await page.locator('body').innerText()).slice(-2200));throw error;}finally{await browser.close();await preview.close();await new Promise(r=>server.close(r));await Promise.all(pending);f.close();}
+}catch(error){await page.screenshot({path:out+'/failure.png',fullPage:true});console.error((await page.locator('body').innerText()).slice(-2200));throw error;}finally{await browser.close();await preview.close();await new Promise(r=>server.close(r));await Promise.all(pending);k.close();f.close();}

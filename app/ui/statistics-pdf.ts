@@ -51,7 +51,7 @@ export async function downloadStatisticsPdf(page: HTMLElement) {
     const pageHeight = Math.floor(paperWidth * 279 / width);
     const top = snapshot.getBoundingClientRect().top;
     const height = Math.ceil(snapshot.getBoundingClientRect().height);
-    const blocks = Array.from(snapshot.querySelectorAll('tr,.wo-row,.vote-balance,.group-row,h2,.statistics-chart,.wo-forecast,.vote-notes li'), el => {
+    const blocks = Array.from(snapshot.querySelectorAll('tr,.wo-row,.vote-balance,.group-row,h2,.statistics-chart,.wo-charts>.wo-panel,.wo-forecast-chart,.wo-ring,.vote-notes li'), el => {
       const rect = el.getBoundingClientRect();
       return {start:Math.floor(rect.top-top),end:Math.ceil(rect.bottom-top)};
     });

@@ -1,0 +1,211 @@
+/* Chart cards share the overview's spacing, type and stage colours. */
+.wo-page {
+  --plot-paper:var(--stats-card,var(--theme-surface,#fff));
+  --plot-ink:var(--theme-text,#202125);
+  --plot-muted:var(--stats-muted,var(--theme-muted,#646465));
+  --plot-edge:var(--stats-border,var(--theme-line,#e3e2df));
+  --plot-soft:var(--stats-soft,var(--theme-soft,#f6f6f5));
+  --plot-accent:var(--stats-accent,var(--theme-red-text,#c02e23));
+  font-variant-numeric:tabular-nums;
+}
+.statistics-current .wo-embedded {font-family:inherit}
+.statistics-current .wo-charts>.wo-panel {align-self:stretch;padding:var(--stats-pad);border:1px solid var(--plot-edge)}
+.wo-page .wo-panel .wo-panel-head h2 {font-size:19px;line-height:1.45}
+.wo-page .wo-panel .wo-caption {font-size:12px;color:var(--plot-muted);line-height:1.6;margin:12px 0 0}
+.wo-page .wo-panel .button {font-size:13px}
+.wo-main .wo-panel-head>div {display:flex;flex-wrap:wrap;width:100%;align-items:center;justify-content:space-between;gap:12px}
+.wo-page .wo-main .wo-legend,.wo-breakdown {display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;color:var(--plot-muted);font-size:13px;margin:0}
+.wo-page .wo-legend span,.wo-breakdown span,.wo-resource-chart td>span {display:flex;align-items:center;gap:6px}
+.wo-page .wo-legend i,.wo-breakdown i,.wo-page .wo-resource-chart td i {display:block;flex:none;width:9px;height:9px;border-radius:50%;margin:0;border:0;box-shadow:inset 0 0 0 1px #0000000a}
+.wo-page .wo-resource-chart td i.wo-unknown {border:1px solid #aaacaf}
+.statistics-current .wo-toolbar :is(input:not([type=checkbox]),select),.wo-main .wo-check,.wo-main .wo-count {font-size:13px}
+.wo-page .wo-main .wo-toolbar {padding:0;margin:0}
+.wo-main .wo-toolbar input:not([type=checkbox]),.wo-main .wo-toolbar select {background:var(--plot-paper);color:var(--plot-ink);border-radius:7px}
+.wo-main .wo-toolbar input::placeholder {color:var(--plot-muted)}
+.wo-page .wo-timeline-scroll {max-height:350px;padding:0}
+.wo-main .wo-ruler {height:30px;background:var(--plot-paper);font-size:12px}
+.wo-main .wo-ruler>div:first-child {height:26px;background:var(--plot-soft);border-radius:5px}
+.wo-main .wo-ruler span {display:flex;align-items:center;top:3px;height:20px;border:0;color:var(--plot-muted);padding:0 6px}
+.wo-main .wo-ruler span::after {content:"";position:absolute;height:4px;width:1px;left:50%;bottom:-3px;background:var(--plot-edge)}
+.wo-main .wo-ruler span:first-child::after {left:0}
+.wo-main .wo-row {padding:6px 0 5px}
+.wo-main .wo-person {align-items:center;gap:6px 12px;flex-wrap:wrap;padding-bottom:4px}
+.wo-main .wo-person button {line-height:1.4;overflow-wrap:anywhere}
+.wo-main .wo-person button:hover {text-decoration:underline}
+.wo-main .wo-person small {font-size:12px}
+.wo-main .wo-segment,.wo-main .wo-segment:first-child {
+  height:44px;border-right:2px solid var(--plot-paper);border-radius:6px;
+}
+.wo-main .wo-segment {color:var(--plot-ink);background:var(--wo-tint)}
+html[data-theme=night] .wo-main .wo-segment :is(em,.wo-segment-note) {color:inherit;opacity:.88}
+.wo-main .wo-segment::before {content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--wo-color)}
+.wo-main .wo-current-dot {width:6px;height:6px;top:10px;right:10px}
+.wo-main .wo-segment-content {padding:3px 20px 3px 13px}
+.wo-main .wo-segment-head {line-height:18px}
+.wo-main .wo-segment-head b {font-size:13px}
+.wo-segment-head strong {display:none}
+.wo-main .wo-segment .wo-segment-head em,.wo-main .wo-segment-note {font-size:12px;color:inherit;opacity:.8}
+.wo-main .wo-segment-note {margin-top:2px}
+.wo-main .wo-segment-note:empty {display:none}
+.wo-main .wo-segment[aria-pressed=true],.wo-main .wo-segment:focus-visible {outline:2px solid var(--wo-color);outline-offset:-2px;box-shadow:none}
+@container experience (max-width:180px) {
+  .wo-main .wo-segment-content {padding:4px 6px}
+  .wo-main .wo-segment-head {display:flex;flex-direction:column;align-items:center;gap:1px}
+  .wo-main .wo-segment-head b,.wo-main .wo-segment-note,.wo-main .wo-current-dot {display:none}
+  .wo-main .wo-segment-head strong {display:block;font-weight:600;font-size:12px}
+}
+@container experience (max-width:65px) {
+  .wo-main .wo-segment-content {padding:4px 1px 4px 4px}
+  .wo-main .wo-segment-head strong {font-size:11px}
+  .wo-main .wo-segment .wo-segment-head em {font-size:11px}
+}
+@container experience (max-width:50px) {
+  .wo-main .wo-segment-head strong {display:none}
+}
+@container experience (max-width:34px) {
+  .wo-main .wo-segment-content {display:none}
+}
+
+/* Resource counts determine the angle in both modes. */
+.wo-resources,.wo-prediction {container:overview-panel / inline-size}
+.wo-resources .wo-resource-tools {padding:0;margin:0 0 16px}
+.wo-resources .wo-switch {background:var(--plot-soft);padding:3px;border-radius:7px;gap:2px}
+.wo-resources .wo-switch button {padding:6px 14px;font-size:14px;border:0;border-radius:5px;color:var(--plot-muted)}
+.wo-resources .wo-switch button[aria-pressed=true] {background:var(--plot-paper);color:var(--plot-accent)}
+.wo-page .wo-resources .wo-resource-chart {
+  grid-template-columns:minmax(150px,35%) minmax(0,1fr);gap:20px;padding:0;
+}
+.wo-ring {position:relative;width:min(100%,200px);justify-self:center;aspect-ratio:1}
+.wo-page .wo-resource-chart .wo-ring svg {display:block;width:100%;height:100%;max-height:none}
+.wo-ring-total {position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:2px;pointer-events:none;color:var(--plot-muted);font-size:12px}
+.wo-ring-total strong {color:var(--plot-ink);font-size:clamp(19px,4.8cqi,27px);letter-spacing:-.5px}
+.wo-page .wo-resources table {font-size:14px}
+.wo-page .wo-resources table :is(td,th) {border-color:var(--plot-edge);padding:10px 4px}
+.wo-page .wo-resources table th {font-size:12px;color:var(--plot-muted);background:transparent}
+.wo-resources table :is(td,th):not(:first-child) {text-align:right;white-space:nowrap}
+.wo-resources table td small {font-size:11px;color:var(--plot-muted);white-space:normal}
+.wo-resources table tr:last-child td {border-bottom:0}
+.wo-page .wo-resources .wo-gaps {margin-top:18px;padding-top:12px;border-color:var(--plot-edge)}
+.wo-resources .wo-gaps>div {font-size:14px}
+.wo-resources .wo-gap {border:0;padding:8px 0 0}
+.wo-resources .wo-gap strong,.wo-resources .wo-gap span {font-size:13px;color:var(--plot-muted);overflow-wrap:anywhere}
+.wo-resources .wo-gap strong {color:var(--plot-ink);font-weight:550}
+
+/* The drawing, range thumb and ticks use the same horizontal span. */
+.wo-forecast-options {display:flex;align-items:center;gap:16px}
+.wo-prediction .wo-backlog {font-size:14px;color:var(--plot-muted)}
+.wo-backlog b,.wo-breakdown b {color:var(--plot-ink)}
+.wo-prediction .wo-forecast-chart {position:relative;font-size:12px;margin:0 18px 0 max(28px,calc(var(--forecast-gutter) + 8px));padding-top:52px}
+.wo-plot {position:relative;height:clamp(164px,32cqi,208px)}
+.wo-plot .wo-forecast {display:block;width:100%;height:100%;margin:0;max-height:none;overflow:visible;position:relative;cursor:pointer}
+.wo-grid-line {position:absolute;left:0;right:0;border-bottom:1px dashed var(--plot-edge)}
+.wo-grid-line span {position:absolute;right:calc(100% + 13px);transform:translateY(-50%);color:var(--plot-muted)}
+.wo-crosshair {position:absolute;bottom:0;left:var(--forecast-day);width:0;pointer-events:none}
+.wo-crosshair::before {content:"";position:absolute;left:-1px;top:0;transform:translate(-50%,-50%);width:8px;height:8px;border-radius:50%;background:var(--plot-paper);border:2px solid var(--plot-accent)}
+.wo-forecast-axis {
+  background:linear-gradient(to right,var(--plot-accent) var(--forecast-day),var(--plot-edge) var(--forecast-day)) center/100% 2px no-repeat;
+  position:absolute;left:0;right:0;top:100%;height:32px;transform:translateY(-50%);
+}
+.wo-forecast-axis::before,.wo-forecast-axis::after {content:"";position:absolute;top:13px;width:6px;height:6px;border-radius:50%;background:var(--plot-edge);pointer-events:none}
+.wo-forecast-axis::before {left:-3px}
+.wo-forecast-axis::after {right:-3px}
+.wo-forecast-axis input {z-index:1}
+html[data-theme=night] .wo-forecast-axis input {background:transparent}
+.statistics-report .wo-prediction .wo-forecast-chart {height:auto}
+.wo-forecast-ticks {position:relative;margin-top:16px;height:36px}
+.wo-forecast-ticks button {
+  position:absolute;top:0;transform:translateX(-50%);border:0;background:transparent;padding:4px 0;min-height:30px;
+  color:var(--plot-muted);font:inherit;cursor:pointer;white-space:nowrap;
+}
+.wo-forecast-ticks button[aria-pressed=true],.wo-forecast-ticks button:hover {color:var(--plot-accent);font-weight:600}
+.wo-forecast-selection {
+  position:absolute;left:var(--forecast-day);top:0;transform:translateX(var(--forecast-shift));cursor:pointer;
+  background:var(--plot-soft);border:1px solid var(--plot-edge);border-radius:7px;color:var(--plot-accent);
+  min-height:34px;padding:5px 10px;font:inherit;font-weight:600;font-size:14px;white-space:nowrap;
+}
+.wo-forecast-selection:hover {border-color:currentColor}
+.wo-forecast-selection span {margin-left:6px}
+.wo-prediction .wo-breakdown {padding:14px 0 0;margin-top:8px;border-top:1px solid var(--plot-edge)}
+@container overview-panel (max-width:470px) {
+  .wo-page .wo-resources .wo-resource-chart {grid-template-columns:minmax(0,1fr);gap:10px}
+  .wo-resources .wo-ring {width:min(100%,164px)}
+  .wo-page .wo-resources table {font-size:13px}
+  .wo-prediction .wo-forecast-chart {margin-right:16px}
+  .wo-forecast-selection {font-size:13px}
+}
+@container overview-panel (max-width:300px) {
+  .wo-forecast-ticks button {font-size:11px}
+  .wo-forecast-options {width:100%;justify-content:space-between}
+  .wo-forecast-ticks button:last-child {transform:translateX(-70%)}
+  .wo-page .wo-resources table :is(td,th) {padding:8px 2px}
+  .wo-resources .wo-switch button {font-size:13px;padding:6px 10px}
+}
+@container statistics (max-width:560px) {
+  .wo-page .wo-main .wo-legend {font-size:12px;gap:6px 10px}
+  .wo-main .wo-ruler {font-size:11px}
+  .wo-main .wo-row {padding:6px 0}
+  .wo-main .wo-person button {font-size:14px}
+  .wo-page .wo-panel .wo-panel-head h2 {font-size:17px}
+}
+
+.wo-stages {
+  display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;
+  margin-bottom:15px;
+}
+.wo-stages button {
+  display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:6px;
+  text-align:left;color:var(--plot-muted);background:none;cursor:pointer;
+  border:1px solid transparent;border-radius:8px;font:inherit;font-size:14px;padding:8px 12px 12px;
+}
+.wo-stages button[aria-pressed=true] {color:var(--plot-ink);background:var(--plot-soft);border-color:var(--plot-edge)}
+.wo-stages button:hover {background:var(--plot-soft)}
+.wo-stages b {font-size:22px;font-weight:600;line-height:1.25;color:var(--plot-ink)}
+.wo-stages i,.wo-tag-bars div {grid-column:1/-1;border-radius:5px;height:6px;background:var(--plot-soft);overflow:hidden}
+.wo-stages i span,.wo-tag-bars i {display:block;height:100%;border-radius:inherit;background:var(--stage)}
+.wo-stages button[aria-pressed=true] i {background:var(--plot-edge)}
+.wo-stages button>span::before {display:inline-block;content:"";width:8px;height:8px;border-radius:50%;background:var(--stage);margin-right:6px}
+.wo-stages button:first-child>span::before {display:none}
+.wo-main .wo-resource-access {display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--plot-edge);margin-top:12px;padding-top:12px}
+.wo-resource-access button {border:0;background:none;color:var(--plot-ink);font-weight:600;font-size:14px;cursor:pointer;padding:7px 0}
+.wo-resource-access button span {color:var(--plot-muted);margin-left:5px}
+.wo-resource-access .button {padding-right:0}
+.wo-supplement {margin-top:14px}
+.wo-resources .wo-resource-chart table :is(th,td) {display:table-cell}
+.wo-page .wo-knowledge a {color:var(--plot-ink);text-decoration:none;font-size:14px}
+.wo-page .wo-knowledge header a,.wo-page .wo-knowledge a:hover {color:var(--plot-accent)}
+.wo-knowledge h3 {
+  display:flex;justify-content:space-between;align-items:center;margin:2px 0 10px;
+  line-height:1.5;font-size:14px;font-weight:600;color:var(--plot-ink);
+}
+.wo-knowledge h3 span,.wo-documents time {font-size:12px;color:var(--plot-muted);font-weight:400}
+.wo-knowledge .wo-tag-bars,.wo-knowledge .wo-documents {padding:0;margin:0;list-style:none}
+.wo-knowledge .wo-tag-bars {display:grid;gap:12px;border-bottom:1px solid var(--plot-edge);margin-bottom:16px;padding:3px 0 19px}
+.wo-tag-bars li {display:grid;grid-template-columns:minmax(0,26%) minmax(0,1fr) minmax(3ch,auto);align-items:center;gap:12px;font-size:14px}
+.wo-tag-bars div {grid-column:auto;height:10px}
+.wo-tag-bars i {background:var(--chart-0,#e14236)}
+.wo-tag-bars b {text-align:right;font-weight:600}
+.wo-documents a {display:flex;justify-content:space-between;align-items:center;gap:20px;padding:7px 0}
+.wo-documents span,.wo-tag-bars li>span {display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.wo-documents time {white-space:nowrap}
+@container statistics (max-width:840px) {
+  .wo-stages {grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .wo-stages button {padding:7px 9px;font-size:13px}
+  .wo-stages b {font-size:18px}
+  .wo-stages button:first-child {grid-row:span 2;grid-template-columns:auto;text-align:center;align-content:center;gap:3px}
+  .wo-stages button:first-child i {display:none}
+  .wo-stages button:first-child b {font-size:24px}
+}
+@container statistics (max-width:560px) {
+  .wo-page .wo-main .wo-toolbar {display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;gap:12px}
+  .wo-page .wo-main .wo-search {min-width:0}
+  .wo-page .wo-main .wo-search input {width:100%;box-sizing:border-box}
+  .wo-stages button {padding:6px;gap:4px;font-size:12px}
+  .wo-stages b {font-size:16px}
+  .wo-stages button>span::before {display:none}
+  .wo-main .wo-person button {line-height:1.35}
+  .wo-page .wo-main .wo-resource-access {padding-top:7px}
+}
+@container statistics (max-width:340px) {
+  .wo-stages button {padding:5px 3px}
+  .wo-stages b {font-size:14px}
+}
