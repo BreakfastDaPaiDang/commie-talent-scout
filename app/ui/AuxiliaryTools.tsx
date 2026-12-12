@@ -31,7 +31,7 @@ export function AuxiliaryTools(){
         <span className="auxiliary-icon" aria-hidden="true"><Icon name="file" size={28}/></span>
         <p className="auxiliary-platform">Wayback Machine · 在线网页存档</p>
         <h2 id="wayback-title">{waybackTool.name}</h2>
-        <p>输入原网址，查找网页过去的样子。帖子删除或网站打不开时，尝试查看已有的历史副本；也可以提前保存仍能访问的公开网页。</p>
+        <p>输入原网址查找历史存档，或提前保存仍能访问的公开网页。</p>
         <a className="button primary" href={waybackTool.url} target="_blank" rel="noopener noreferrer">查找网页历史<Icon name="arrow"/></a>
       </div>
       <section className="auxiliary-tutorial" aria-labelledby="wayback-steps">

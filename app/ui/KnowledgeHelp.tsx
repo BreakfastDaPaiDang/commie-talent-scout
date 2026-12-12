@@ -41,7 +41,7 @@ const definitions:Definition[]=[
  {id:'branch-choice',selector:'.kb-branch-choices button',text:'切换查看这个分支的修改',side:'bottom'},
  {id:'merge-row',selector:'.kb-merge-row',text:'查看这次合并请求与同意情况',side:'bottom'},
  {id:'issue-row',selector:'.kb-issue-row',text:'阅读这个问题的讨论与结论',side:'bottom'},
- {id:'history-row',selector:'.kb-history-row',text:'阅读这一版修改，不会覆盖现行内容',side:'bottom'},
+ {id:'history-row',selector:'.kb-history-row',text:'查看此版本的修改',side:'bottom'},
 ];
 
 // Contextual actions get a caption only when their real control is visible.

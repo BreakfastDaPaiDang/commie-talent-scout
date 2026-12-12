@@ -60,7 +60,7 @@ export function ObservationSection({actor,archive,onChanged,focus}:{actor:Member
   {mode!=='deleted'&&!archive.deleted&&<ObservationComposer actor={actor} archive={archive} onPublished={()=>{setNotice('观察已发布');onChanged();}}/>}
   <div className="timeline observation-stream" role="tabpanel" id={`${archive.id}-timeline`} aria-labelledby={`${archive.id}-tab-${mode}`} tabIndex={0}><PageError error={error} retry={()=>void load()}/>{notice&&<p className="form-notice" role="status">{notice}</p>}
    {mode!=='all'?records.filter(r=>r.id!==pinnedId).map(r=>renderRecord(r)):<ActivityStream events={events.filter(e=>e.observation?.id!==pinnedId)} renderRecord={e=>renderRecord(e.observation!)} renderEvent={e=><EventCard key={e.id} event={e}/>}/>}
-   {loading?<p className="stream-status" role="status">正在读取观察与动态…</p>:error?null:cursor?<button className="button" onClick={()=>void load(cursor)}>更早的{mode==='all'?'动态':'观察'}</button>:<p className="stream-status">{mode==='deleted'&&!records.length?'没有你可查看的已删除观察。':mode==='observations'&&!records.length?'还没有观察记录，写下第一条吧。':'已到历史起点'}</p>}
+   {loading?<p className="stream-status" role="status">正在读取观察与动态…</p>:error?null:cursor?<button className="button" onClick={()=>void load(cursor)}>更早的{mode==='all'?'动态':'观察'}</button>:<p className="stream-status">{mode==='deleted'&&!records.length?'没有你可查看的已删除观察。':mode==='observations'&&!records.length?'暂无观察，可以从作品和动态开始记录。':'已到历史起点'}</p>}
   </div>
   </div>
   {edit&&<Modal title="编辑观察" busy={busy} onClose={()=>setEdit(null)}><ObservationEdit actorId={actor.id} key={edit.id+edit.version} record={edit} busy={busy} setBusy={setBusy} onSaved={saved} onReload={async()=>setEdit((await api<{observation:Observation}>('/observations/'+edit.id)).observation)}/></Modal>}
@@ -125,7 +125,7 @@ function ObservationComposer({actor,archive,onPublished}:{actor:Member;archive:A
   }
  }
  async function clearAlreadyPublished(){setBusy(true);setError('');try{await store.clearPublished();setOpen(false);onPublished();}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
- if(archive.closed)return draft.body||draft.attachments.length?<div className="closed-draft-note">你有一份尚未发布的草稿，已保留。档案重新开启后可继续发布。</div>:null;
+ if(archive.closed)return draft.body||draft.attachments.length?<div className="closed-draft-note">草稿已保留，档案重新开启后可发布。</div>:null;
  return <>{failedRecognition&&<div className="recognition-publish-error" role="status">
   <p>观察已发布，认可未确认。{failedRecognition.error}</p>
   <button className="text-button" type="button" disabled={busy} onClick={()=>void retryRecognition()}>重试认可</button>
