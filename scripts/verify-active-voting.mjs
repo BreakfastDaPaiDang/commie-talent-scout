@@ -60,13 +60,25 @@ try{
   }
   await member.getByRole('button',{name:'刷新统计'}).click();
   await member.getByText('已持权',{exact:true}).waitFor();
+  await member.locator('.statistics-chart').waitFor();
+  await member.locator('.vote-balance img').evaluate(img=>img.decode());
   await member.locator('.statistics-page').evaluate(el=>el.scrollTo(0,0));
-  await member.screenshot({path:output+'/overview-desktop.png'});
-  for(const width of [320,390]){
-    await member.setViewportSize({width,height:844});
+  for(const width of [1440,1024,390,320]){
+    await member.setViewportSize({width,height:width===1440?1080:844});
+    await member.waitForFunction(()=>{
+      const chart=document.querySelector('.statistics-chart');
+      return chart && Math.abs(chart.viewBox.baseVal.width-Math.max(280,chart.clientWidth))<=1;
+    });
     assert.ok(await member.locator('.statistics-page').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-    await member.screenshot({path:output+'/overview-'+width+'.png'});
+    assert.ok(await member.locator('.vote-balance').evaluate(el=>{
+      const image=el.querySelector('img').getBoundingClientRect();
+      return image.width>60 && image.left>=el.querySelector('.vote-score').getBoundingClientRect().right;
+    }));
+    await member.screenshot({path:output+'/overview-'+(width===1440?'desktop':width)+'.png'});
   }
+  await member.evaluate(()=>document.documentElement.dataset.theme='night');
+  await member.screenshot({path:output+'/overview-night.png'});
+  await member.evaluate(()=>document.documentElement.dataset.theme='light');
   await member.setViewportSize({width:1440,height:900});
   const evidence=member.locator('.voting-evidence');
   await evidence.locator('summary').click();assert.equal(await evidence.getByRole('link').count(),3);

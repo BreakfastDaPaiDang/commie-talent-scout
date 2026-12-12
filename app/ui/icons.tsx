@@ -1,6 +1,8 @@
 import React from "react";
 export function Icon({ name, size = 18, ...props }: React.SVGProps<SVGSVGElement>&{name:string;size?:number}) {
   const paths:Record<string,React.ReactNode> = {
+    download: <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>,
+    refresh: <path d="M20 4v6h-6M20 10a8 8 0 1 0-1 6"/>,
     progress: <><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></>,
     sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></>,
     moon: <path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/>,

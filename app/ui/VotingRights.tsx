@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {monthDistance,votingMonth,type VotingOverview,type VotingRecord} from '../shared/voting';
-import {Icon,Mark} from './icons';
+import {Icon} from './icons';
 import './voting-rights.css';
 
 export function votingStatus(r:VotingRecord) {
@@ -43,12 +43,15 @@ export function VotingStatistics({load,revision}:{load:()=>Promise<VotingOvervie
   const gap=Math.max(0,r.threshold-r.points);
   return <div className="voting-overview" id="voting">
     <section className="vote-card" aria-label="我的投票权">
-      <div className="vote-seal" aria-hidden="true"><Mark/></div>
       <h2>我的投票权</h2>
-      <div className="vote-balance"><strong>{r.points}<small> 分</small></strong><div>
-        <b className={r.held?'vote-status held':'vote-status'}>{r.held && <Icon name="check"/>}{r.held&&gap===0?'已持权':votingStatus(r)}</b>
-        <span>达标线 {r.threshold} 分</span>
-      </div></div>
+      <div className="vote-balance">
+        <div className="vote-score">
+          <strong>{r.points}<small> 分</small></strong>
+          <b className={r.held?'vote-status held':'vote-status'}>{r.held && <Icon name="check"/>}{r.held&&gap===0?'已持权':votingStatus(r)}</b>
+          <span>达标线 {r.threshold} 分</span>
+        </div>
+        <img src="/art/statistics-sail-v1.webp" alt="" width="1448" height="1086" />
+      </div>
       {!r.eligible?<p>投票需要可用的正式社员个人账号。</p>:gap>0&&<p>{r.held?
         `上次达标于 ${r.lastQualified}。本月还差 ${gap} 分。${monthDistance(r.lastQualified!,r.month)===2?'若本月末仍未达标，下月 1 日失去资格。':''}`:
         `再得 ${gap} 分即可取得三项投票权。`}</p>}
@@ -60,7 +63,7 @@ export function VotingStatistics({load,revision}:{load:()=>Promise<VotingOvervie
     </section>
     <section className="group-work" aria-label="全组工作"><header><h2>全组工作</h2><span>本月进展</span><span>待处理</span></header>
       {rows.map(row=><a key={row.name} href={row.href} className="group-row"><b><Icon name={row.icon}/>{row.name}</b>
-        <span><strong>{row.current}</strong>{row.done}</span><span><strong>{row.pending}</strong>{row.todo}</span><i aria-hidden="true">→</i></a>)}
+        <span><strong>{row.current}</strong>{row.done}</span><span><strong>{row.pending}</strong>{row.todo}</span><Icon name="arrow" size={18}/></a>)}
     </section>
   </div>;
 }

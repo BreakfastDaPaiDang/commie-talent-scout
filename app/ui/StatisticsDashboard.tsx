@@ -1,3 +1,4 @@
+import {Icon} from './icons';
 import {ScrollRegion} from './ScrollRegion';
 import {shanghaiDate} from '../shared/statistics';
 import React,{useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
@@ -30,8 +31,20 @@ export function StatisticsDashboard({load,getLink,renderCharts,initialData,initi
   })||[],[data,selected,cumulative]);
   const maximum=Math.max(1,...lines.flatMap(s=>s.points));
   const ceiling=Math.ceil(maximum/4)*4;
-  const x=(i:number)=>60+(data!.dates.length===1?410:i*820/(data!.dates.length-1));
-  const y=(n:number)=>270-n/ceiling*220;
+  const [width,setWidth]=useState(920);
+  const areaId=React.useId();
+  // The work overview can mount the chart after its own request completes.
+  const observeChart=React.useCallback((svg:SVGSVGElement|null)=>{
+    if(report || !svg || typeof ResizeObserver==='undefined')return;
+    const observer=new ResizeObserver(([entry])=>setWidth(Math.max(280,Math.floor(entry.contentRect.width))));
+    observer.observe(svg);
+    return ()=>observer.disconnect();
+  },[report]);
+  const left=width<520?36:48, right=width-24, span=right-left;
+  const last=(data?.dates.length??1)-1;
+  const ticks=Math.max(0,Math.min(last,Math.max(2,Math.min(8,Math.floor(span/75)))));
+  const x=(i:number)=>left+(last?i*span/last:span/2);
+  const y=(n:number)=>220-n/ceiling*186;
   const focusDay=hover===null?null:data?.dates[hover];
   function toggle(id:string){setLineHover(null);setSelected(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
   const memberName=(s:StatisticsResult['series'][number])=>!report&&s.archive_path?<a className="statistics-archive-link" href={s.archive_path}>{s.name}</a>:s.name;
@@ -44,15 +57,27 @@ export function StatisticsDashboard({load,getLink,renderCharts,initialData,initi
 </section>:null;
   const trend=data?<section className="statistics-trend" aria-label="提交趋势与明细">
       <section id="submission-trend" className="statistics-chart-card" aria-label="提交趋势">
-        <header><div><h2>提交趋势</h2><p>{query.from} — {query.to}</p></div><div className="statistics-cumulative" role="group" aria-label="折线模式"><button type="button" aria-pressed={!cumulative} onClick={()=>setCumulative(false)}>新增</button><button type="button" aria-pressed={cumulative} onClick={()=>setCumulative(true)}>累计</button></div></header>
+        <header><div><h2 className={report?undefined:"visually-hidden"}>提交趋势</h2>{report?<p>{query.from} — {query.to}</p>:<span className="trend-unit">记录数（条）</span>}</div><div className="statistics-cumulative" role="group" aria-label="折线模式"><button type="button" aria-pressed={!cumulative} onClick={()=>setCumulative(false)}>新增</button><button type="button" aria-pressed={cumulative} onClick={()=>setCumulative(true)}>累计</button></div></header>
         {!data.total?<p className="statistics-empty">暂无观察记录</p>:<>
           {!lines.length?<p className="statistics-empty">请选择对比成员</p>:<>
-            <div className="statistics-chart-scroll"><svg className="statistics-chart" viewBox="0 0 920 320" role="img" aria-label={`${cumulative?'累计':'新增'}观察记录折线图`} onMouseLeave={()=>{setHover(null);setLineHover(null);}} onMouseMove={e=>{const svg=e.currentTarget;const point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const local=point.matrixTransform(svg.getScreenCTM()!.inverse());setHover(Math.max(0,Math.min(data.dates.length-1,Math.round((local.x-60)/820*(data.dates.length-1)))));}}>
-              {[0,1,2,3,4].map(i=><g key={i}><line x1="60" x2="880" y1={y(i*ceiling/4)} y2={y(i*ceiling/4)} stroke="#e6e5df"/><text x="45" y={y(i*ceiling/4)+4} textAnchor="end">{i*ceiling/4}</text></g>)}
-              <text x="60" y="25">记录数（条）</text>
-              {data.dates.map((date,i)=>(i===0||i===data.dates.length-1||i%Math.max(1,Math.ceil(data.dates.length/6))===0)&&<text key={date} x={x(i)} y="302" textAnchor="middle">{date.slice(5)}</text>)}
-              {lines.map((line,index)=>{const active=lineHover===line.id,dim=lineHover!==null&&!active,color=colors[index % colors.length],pts=line.points.map((n,i)=>`${x(i)},${y(n)}`).join(' ');return <g key={line.id} onMouseEnter={()=>setLineHover(line.id)} onMouseLeave={()=>setLineHover(null)}><polyline fill="none" stroke="transparent" strokeWidth="16" points={pts} style={{pointerEvents:'stroke'}}/><polyline fill="none" stroke={color} strokeWidth={active?4.5:2.5} points={pts} className="statistics-line" style={{opacity:dim?0.2:1,pointerEvents:'none'}}/>{line.points.map((n,i)=><circle key={i} cx={x(i)} cy={y(n)} r={(data.dates.length>90?1.5:3)+(active?1.6:0)} fill={color} style={{opacity:dim?0.2:1,pointerEvents:'none'}}/>)}</g>;})}
-              {hover!==null&&<line x1={x(hover)} x2={x(hover)} y1="42" y2="270" stroke="#888" strokeDasharray="4 4"/>}
+            <div className="statistics-chart-scroll"><svg className="statistics-chart" ref={observeChart} viewBox={`0 0 ${width} 252`} role="img" aria-label={`${cumulative?'累计':'新增'}观察记录折线图`} onPointerLeave={()=>{setHover(null);setLineHover(null);}} onPointerMove={e=>{const svg=e.currentTarget;const point=svg.createSVGPoint();point.x=e.clientX;point.y=e.clientY;const local=point.matrixTransform(svg.getScreenCTM()!.inverse());setHover(Math.max(0,Math.min(data.dates.length-1,Math.round((local.x-left)/span*last))));}}>
+              {[0,1,2,3,4].map(i=><g key={i}><line x1={left} x2={right} strokeDasharray={i?"4 4":undefined} y1={y(i*ceiling/4)} y2={y(i*ceiling/4)} stroke="#e6e5df"/><text x={left-10} y={y(i*ceiling/4)+4} textAnchor="end">{i*ceiling/4}</text></g>)}
+              <defs><linearGradient id={areaId} x1="0" y1="0" x2="0" y2="1">
+                <stop stopColor={colors[0]} stopOpacity=".17"/><stop offset="1" stopColor={colors[0]} stopOpacity=".01"/>
+              </linearGradient></defs>
+              {report&&<text x={left} y="17">记录数（条）</text>}
+              {Array.from({length:ticks+1},(_,step)=>{
+                const i=ticks?Math.round(step*last/ticks):0;
+                return <text key={i} x={x(i)} y="244" textAnchor="middle">{data.dates[i]?.slice(5)}</text>;
+              })}
+              {lines.map((line,index)=>{const active=lineHover===line.id,dim=lineHover!==null&&!active,color=colors[index % colors.length],pts=line.points.map((n,i)=>`${x(i)},${y(n)}`).join(' ');return <g key={line.id} onMouseEnter={()=>setLineHover(line.id)} onMouseLeave={()=>setLineHover(null)}>
+                {lines.length===1&&last>0&&<polygon fill={`url(#${areaId})`} points={`${left},220 ${pts} ${right},220`} pointerEvents="none"/>}
+                <polyline fill="none" stroke="transparent" strokeWidth="16" points={pts} style={{pointerEvents:'stroke'}}/><polyline fill="none" stroke={color} strokeWidth={active?4.5:2.5} points={pts} className="statistics-line" style={{opacity:dim?0.2:1,pointerEvents:'none'}}/>{line.points.map((n,i)=><circle key={i} cx={x(i)} cy={y(n)} r={hover===i?5:active?3.5:last===0?4:last>60?1:2} fill={color} style={{opacity:dim?0.2:1,pointerEvents:'none'}}/>)}</g>;})}
+              {hover!==null&&<line x1={x(hover)} x2={x(hover)} y1="30" y2="220" pointerEvents="none" stroke="#888" strokeDasharray="4 4"/>}
+              {focusDay&&hover!==null&&lines.length===1&&<g pointerEvents="none" transform={`translate(${Math.max(65,Math.min(width-65,x(hover)))} ${Math.max(15,y(lines[0].points[hover])-24)})`}>
+                <rect x="-61" y="-14" width="122" height="26" rx="5" fill="#242424"/>
+                <text y="3" textAnchor="middle" style={{fill:'#fff'}}>{focusDay.slice(5)} · {lines[0].points[hover]} 条</text>
+              </g>}
             </svg></div>
             <div className="statistics-legend" aria-live="polite">{focusDay&&<strong>{focusDay}</strong>}{lines.map((line,i)=>{const active=lineHover===line.id,dim=lineHover!==null&&!active;return <span key={line.id} className={active?'statistics-legend-active':dim?'statistics-legend-dim':undefined}><i style={{background:colors[i % colors.length]}}/>{memberName(line)}{hover!==null&&<b>{line.points[hover]} 条</b>}</span>;})}</div>
           </>}
@@ -74,19 +99,21 @@ export function StatisticsDashboard({load,getLink,renderCharts,initialData,initi
   return <main ref={page} className={`statistics-page ${renderCharts?'unified-statistics':''} ${report?'statistics-report':'statistics-current'}`}>
     {!report&&<header className="statistics-heading"><h1>人事工作总览</h1><div className="statistics-heading-actions">
       <time dateTime={date}>{date.slice(0,4)} 年 {Number(date.slice(5,7))} 月</time>
-      <button className="button primary" onClick={download} disabled={loading||exporting||!!error}>{exporting?'正在生成…':'导出当前页 PDF'}</button>
+      <button className="button statistics-export" onClick={download} disabled={loading||exporting||!!error}><Icon name="download"/>{exporting?'正在生成…':'导出当前页 PDF'}</button>
     </div></header>}
     {exportError&&<p className="form-error" role="alert">{exportError}</p>}
     {loading&&<p role="status" className="statistics-empty">正在汇总提交记录…</p>}
     {error&&<div role="alert" className="statistics-empty"><p>{error}</p><button className="button" onClick={()=>setRevision(v=>v+1)}>重试</button></div>}
     {!report&&renderOverview?.(revision)}
+    <div className={report?undefined:"statistics-snapshot"}>
     {data&&<>
       {!report&&<div className="observation-heading"><h2>观察概况</h2><small>{query.from} — {query.to}</small></div>}
       <section className="statistics-summary" aria-label="统计概览">{[[data.total,'观察记录'],[data.members,'提交成员'],[data.archives,'涉及档案'],[data.groups,'统计分组']].map(([value,label])=><div key={label}><strong>{Number(value).toLocaleString('zh-CN')}</strong><span>{label}</span></div>)}</section>
     </>}
     {!report&&<div className="statistics-index"><nav aria-label="统计分节">
       <a href="#entry-progress">入社进度</a><a href="#submission-trend">提交趋势</a><a href="#statistics-detail">统计明细</a>
-    </nav><div>{getLink&&<button type="button" onClick={copyLink}>{copied?'已复制':'复制链接'}</button>}<button type="button" onClick={()=>setRevision(v=>v+1)} disabled={loading}>刷新统计</button></div></div>}
+    </nav><div>{getLink&&<button type="button" onClick={copyLink}><Icon name="copy" size={16}/>{copied?'已复制':'复制链接'}</button>}<button type="button" onClick={()=>setRevision(v=>v+1)} disabled={loading}><Icon name="refresh" size={16}/>刷新统计</button></div></div>}
+    </div>
     {renderCharts?renderCharts(trend,{archiveType:query.archive_type,revision,refresh:()=>setRevision(v=>v+1)}):trend}
 
   </main>;
