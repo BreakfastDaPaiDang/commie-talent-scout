@@ -11,13 +11,13 @@ import { UnreadNav } from '../ui/UnreadNav';
 import { TopBar, IconButton, AuxiliaryToolsNav, AgentNav } from '../ui/Workspace';
 import { Icon } from '../ui/icons';
 import { PasswordInput } from '../ui/PasswordInput';
-import { loginAndConfirm, watchSession } from './session-refresh';
+import { loginAndConfirm, readSession, watchSession } from './session-refresh';
 import { Avatar } from './Avatar';
 import { avatarUrl } from './AvatarEditor';
 import { UnreadBadge } from './UnreadPage';
 import './reading.css';
 import { clearUploadMemory } from './Images';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, ApiError, type Member } from './api';
 import { flushDrafts, clearDraftMemory } from './draft-store';
@@ -37,6 +37,7 @@ function App() {
     [busy, setBusy] = useState(false);
   const [loginUsername, setLoginUsername] = useState('');
   const [loginFormRevision, setLoginFormRevision] = useState(0);
+  const sessionRevision = useRef(0);
   const [path, setPath] = useState(location.pathname),
     [menuOpen, setMenuOpen] = useState(false),
     [unreadCount, setUnreadCount] = useState(0);
@@ -58,16 +59,22 @@ function App() {
     document.querySelectorAll('details[open]').forEach(x => x.removeAttribute('open'));
   }
   useEffect(() => {
-    api<{
-      member: Member;
-    }>('/auth/me').then(x => setMember(x.member)).catch(e => {
+    // A first visit often has no session. Don't delay opening the public home or login form.
+    const navigation = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const returning = navigation?.type === 'reload' || navigation?.type === 'back_forward';
+    readSession({retryUnauthorized: returning}).then(setMember).catch(e => {
       if (!(e instanceof ApiError && e.status === 401)) setError(e.message);
     }).finally(() => setLoading(false));
   }, []);
   useEffect(() => {
     if (busy || loading) return;
+    const revision = sessionRevision.current;
     return watchSession((next, restored) => {
-      if (next?.id !== member?.id) clearUploadMemory();
+      if (revision !== sessionRevision.current) return;
+      if (next?.id !== member?.id) {
+        sessionRevision.current++;
+        clearUploadMemory();
+      }
       if (!next) {
         if (member) {
           setNotice('');
@@ -76,10 +83,11 @@ function App() {
         if (restored) setLoginFormRevision(value => value + 1);
       }
       setMember(old => old?.id === next?.id && old?.version === next?.version ? old : next);
-    });
+    }, Boolean(member));
   }, [busy, loading, member?.id]);
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    sessionRevision.current++;
     setBusy(true);
     setError('');
     setNotice('');
@@ -106,6 +114,7 @@ function App() {
       setError('两次输入的新密码不一致');
       return;
     }
+    sessionRevision.current++;
     setBusy(true);
     let passwordSaved = false;
     try {
@@ -132,6 +141,7 @@ function App() {
     }
   }
   async function logout() {
+    sessionRevision.current++;
     setBusy(true);
     try {
       if (member) await flushDrafts(member.id);
@@ -147,20 +157,29 @@ function App() {
     }
   }
   async function refreshActor(message?: string) {
+    const revision = sessionRevision.current;
+    const isCurrent = () => revision === sessionRevision.current;
     try {
-      const r = await api<{
-        member: Member;
-      }>('/auth/me');
-      setMember(r.member);
-      if (r.member.role !== 'admin' && path.startsWith('/admin/')) {
+      const current = await readSession({isCurrent});
+      if (!isCurrent()) return null;
+      if (current.id !== member?.id) {
+        sessionRevision.current++;
+        clearUploadMemory();
+      }
+      setMember(current);
+      if (current.role !== 'admin' && path.startsWith('/admin/')) {
         navigate('/');
         setNotice(message ?? '权限已更新');
       }
-      return r.member;
+      return current;
     } catch (e) {
+      if (!isCurrent()) return null;
       if (e instanceof ApiError && e.status === 401) {
+        sessionRevision.current++;
+        clearUploadMemory();
         setMember(null);
-        setNotice(message ?? '登录已失效，请重新登录');
+        setNotice('');
+        setError('登录已失效，请重新登录');
         return null;
       }
       throw e;
