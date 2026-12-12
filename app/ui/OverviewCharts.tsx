@@ -1,5 +1,5 @@
 import React, {type CSSProperties} from 'react';
-import {experienceTypes, type backlogForecast, type overviewResourceDistribution} from '../shared/work-overview';
+import {dayMs, experienceTypes, type backlogForecast, type overviewResourceDistribution} from '../shared/work-overview';
 
 type Resources = ReturnType<typeof overviewResourceDistribution>;
 type Forecast = ReturnType<typeof backlogForecast>;
@@ -58,18 +58,37 @@ export function ResourceChart({rows,mode}:{rows:Resources;mode:'count'|'capacity
 }
 
 const label = (day:number)=>day===0?'今天':`${day}天后`;
+const dateLabel = new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric'});
 
-export function ForecastChart({forecast,day,unit,onDay,onList,membersOnly,onMembers}:{
+export function ForecastChart({forecast,asOf,day,unit,onDay,onList,membersOnly,onMembers,stage,filters,onClear}:{
   membersOnly:boolean;onMembers?:(value:boolean)=>void;
+  asOf:string;stage:string;filters:string[];onClear:()=>void;
   forecast:Forecast;day:number;unit:string;onDay:(day:number)=>void;onList:()=>void;
 }) {
   const last = forecast.length-1;
   const selected = forecast[day];
-  const step = Math.max(1,Math.ceil(forecast[last].total/5));
-  const intervals = Math.max(2,Math.ceil(forecast[last].total/step));
+  const selectedDate=dateLabel.format(Date.parse(asOf)+day*dayMs);
+  const peak = forecast[last].total;
+  const step = Math.max(1,Math.ceil(peak/5));
+  const intervals = Math.max(2,Math.ceil(peak*1.08/step));
   const ceiling = intervals*step;
-  const stages = experienceTypes.filter(t=>forecast[last].counts[t.id]>0);
+  const stages = experienceTypes.filter(t=>stage==='all'||t.id===stage);
   const position = day/last*100;
+  // Keep the total and all stage boundaries on the same integer scale as the slider.
+  const points=(values:number[])=>values.map((n,i)=>`${i},${ceiling-n}`);
+  const totals=points(forecast.map(p=>p.total)).join(' ');
+  let lower=forecast.map(()=>0);
+  const bands=stages.map(t=>{
+    if(!forecast[last].counts[t.id])return null;
+    const upper=forecast.map((p,i)=>lower[i]+p.counts[t.id]);
+    const outline=[...points(upper),...points(lower).reverse()].join(' ');
+    lower=upper;
+    return <polygon key={t.id} points={outline} fill={t.color} fillOpacity=".17"/>;
+  });
+  function selectAt(event:React.MouseEvent<SVGSVGElement>){
+    const bounds=event.currentTarget.getBoundingClientRect();
+    onDay(Math.max(0,Math.min(last,Math.round(last*(event.clientX-bounds.left)/bounds.width))));
+  }
 
   return <section className="wo-panel wo-prediction" aria-label="待跟进预测">
     <header className="wo-panel-head">
@@ -79,40 +98,34 @@ export function ForecastChart({forecast,day,unit,onDay,onList,membersOnly,onMemb
         <span className="wo-backlog">当前 <b>{forecast[0].total}</b> {unit}</span>
       </div>
     </header>
+    {filters.length>0&&<div className="wo-forecast-filters">
+      <span>{filters.join(' · ')}</span>
+      <button type="button" onClick={onClear}>清除筛选</button>
+    </div>}
     <div className="wo-forecast-chart" style={{
       '--forecast-day':`${position}%`, '--forecast-shift':`${-position}%`, '--forecast-gutter':`${String(ceiling).length+1}ch`
     } as CSSProperties}>
       <button type="button" className="wo-forecast-selection" onClick={onList} aria-label={`查看${label(day)}待跟进名单`}>
-        {label(day)} · {selected.total}{unit} <span aria-hidden="true">→</span>
+        {label(day)} · {selectedDate} · {selected.total}{unit} <span aria-hidden="true">→</span>
       </button>
       <div className="wo-plot">
         {Array.from({length:intervals+1},(_,i)=><div key={i} className="wo-grid-line" style={{bottom:`${i/intervals*100}%`}}>
           <span>{i*step}</span>
         </div>)}
-        <svg className="wo-forecast" role="img" aria-label={`未来${last}天待跟进，${label(day)}共${selected.total}${unit}`}
-          onClick={event=>{
-            const bounds=event.currentTarget.getBoundingClientRect();
-            onDay(Math.max(0,Math.min(last,Math.round(last*(event.clientX-bounds.left)/bounds.width))));
-          }}>
-          {forecast.map(p=>{
-            let sum=0;
-            return <g key={p.day} opacity={p.day===day?1:.62}>
-              <title>{label(p.day)} · {p.total}{unit}</title>
-              {stages.map(t=>{
-                const count=p.counts[t.id];
-                if(!count)return null;
-                sum+=count;
-                return <rect key={t.id} x={`${(p.day-.34)/last*100}%`} width={`${.68/last*100}%`}
-                  y={`${(1-sum/ceiling)*100}%`} height={`${count/ceiling*100}%`}
-                  rx="1.5" fill={t.color}/>;
-              })}
-            </g>;
-          })}
+        <svg className="wo-forecast" role="img" viewBox={`0 0 ${last} ${ceiling}`} preserveAspectRatio="none"
+          aria-label={`未来${last}天待跟进折线图，${label(day)}共${selected.total}${unit}`}
+          onClick={selectAt} onPointerMove={event=>{if(event.buttons===1)selectAt(event);}}>
+          {bands}
+          <polyline points={totals} fill="none" stroke="#e14236" strokeWidth="2.6"
+            strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
         </svg>
+        {forecast.map((p,i)=>(i===0||i===last||forecast[i-1].total!==p.total)&&
+          <i key={p.day} aria-hidden="true" className="wo-forecast-point"
+            style={{left:`${p.day/last*100}%`,bottom:`${p.total/ceiling*100}%`}}/>)}
         <div className="wo-crosshair" style={{height:`${selected.total/ceiling*100}%`}}/>
         <div className="wo-forecast-axis">
           <input type="range" min="0" max={last} step="1" aria-label="预测天数"
-            aria-valuetext={`${label(day)}，${selected.total}${unit}待跟进`} value={day}
+            aria-valuetext={`${label(day)}，${selected.total}${unit}待跟进，${selectedDate}`} value={day}
             onChange={e=>onDay(Number(e.target.value))}
             onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();onList();}}}/>
         </div>
@@ -123,9 +136,8 @@ export function ForecastChart({forecast,day,unit,onDay,onList,membersOnly,onMemb
       </div>
     </div>
     <div className="wo-breakdown" aria-label={`${label(day)}待跟进分布`}>
-      {stages.map(t=><span key={t.id}><i style={{background:t.color}}/>{t.label} <b>{selected.counts[t.id]}</b></span>)}
-      {!stages.length&&<span>未来30天暂无待跟进对象</span>}
+      {stages.map(t=><span key={t.id} className={selected.counts[t.id]?'':'is-zero'}><i style={{background:t.color}}/>{t.label} <b>{selected.counts[t.id]}</b></span>)}
     </div>
-    <p className="wo-caption">按无新增观察估算，满 30 天计入待跟进。</p>
+    <p className="wo-caption">{peak===0?'未来 30 天暂无待跟进对象。':'连续 30 天无新观察计入待跟进，新增观察后重新计算。'}</p>
   </section>;
 }

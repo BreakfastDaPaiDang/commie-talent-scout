@@ -35,10 +35,16 @@ export function WorkOverview({knowledgeRead,embedded=false,report=false,initialD
  function openArchive(person:OverviewPerson){if(detailGuard.busy)return;if(detailGuard.dirty&&!window.confirm('舍弃尚未保存的内容？'))return;onArchive(person);}
  const matching=useMemo(()=>data?.people.filter(p=>p.name.toLocaleLowerCase().includes(query.toLocaleLowerCase())&&(!onlyDue||p.due_at<=data.as_of))??[],[data,query,onlyDue]);
  const candidates=useMemo(()=>matching.filter(p=>p.type==='org'||(p.person_role!=='member'&&p.status!=='已入伙')),[matching]);
- const timelinePeople=type==='all'?candidates:candidates.filter(p=>experienceType(p.status)===type);
+ const timelinePeople=useMemo(()=>type==='all'?candidates:candidates.filter(p=>experienceType(p.status)===type),[candidates,type]);
  // The intake list ends at membership. Follow-up can continue for current members.
  const canFilterMembers=!report&&type==='all'&&scope!=='org';
- const people=canFilterMembers&&membersOnly?matching.filter(p=>experienceType(p.status)==='member'):type==='all'?matching:timelinePeople;
+ const forecastStage=canFilterMembers&&membersOnly?'member':type;
+ const people=useMemo(()=>forecastStage==='all'?matching:matching.filter(p=>experienceType(p.status)===forecastStage),[matching,forecastStage]);
+ const forecastFilters=[
+   query&&`名称「${query}」`,
+   type!=='all'&&(experienceTypes.find(t=>t.id===type)?.label??''),
+   onlyDue&&'仅看已满30天'
+ ].filter(Boolean) as string[];
  const forecast=useMemo(()=>backlogForecast(people,data?.as_of??new Date().toISOString()),[people,data]),distribution=useMemo(()=>data?overviewResourceDistribution(data):[],[data]);
  const maxDays=Math.max(0,...timelinePeople.map(p=>p.segments.reduce((sum,s)=>sum+s.days,0))),scaleDays=maxDays||1;
  const fullDays=Math.floor(maxDays),parts=Math.min(4,fullDays);
@@ -102,13 +108,31 @@ export function WorkOverview({knowledgeRead,embedded=false,report=false,initialD
           <header className="wo-panel-head"><h2>资源与缺口</h2>{resourceLink}</header>
           {resourceDetails}
         </section>}
-    <ForecastChart membersOnly={membersOnly} onMembers={canFilterMembers?setMembersOnly:undefined} forecast={forecast} day={day} unit={unit} onDay={setDay} onList={()=>setForecastList(true)}/>
+    <ForecastChart asOf={data.as_of} stage={forecastStage} filters={forecastFilters}
+      onClear={()=>{setQuery('');setType('all');setOnlyDue(false);setMembersOnly(false);}}
+      membersOnly={membersOnly} onMembers={canFilterMembers?setMembersOnly:undefined}
+      forecast={forecast} day={day} unit={forecastStage==='member'?'人':unit}
+      onDay={setDay} onList={()=>setForecastList(true)}/>
    </div>
   </div>}
   {data&&selectedPerson&&selectedSegment&&<WorkOverviewDetail key={selectedPerson.id} person={selectedPerson} segment={selectedSegment} data={data} recommendations={recommendations} onInteractionState={setDetailGuard} refresh={()=>setRevision(v=>v+1)} select={segment=>setDetail({person:selectedPerson,segment})} close={()=>setDetail(null)} save={changed} observe={observed} archive={()=>onArchive(selectedPerson)} task={onTask} create={specific=>onCreateTask(selectedPerson,specific)} white={(observation_id,value)=>setWhiteEdit({observation_id,value})}/>}
   {data&&whiteEdit&&<WhiteResourceEditor source={whiteEdit} resources={data.resources} save={changed} close={()=>setWhiteEdit(null)}/>}
 
-  {data&&forecastList&&<Modal title={`${day===0?'今天':`${day}天后`}待跟进`} onClose={()=>setForecastList(false)}><div className="wo-detail">{people.filter(p=>Date.parse(p.due_at)<=Date.parse(data.as_of)+day*dayMs).map(p=><div className="wo-followup-row" key={p.id}><button onClick={()=>openArchive(p)}>{p.name}</button><span>{p.owner_name??(p.assignment==='conflict'?'多任务待核对':'待分派')}</span><small>{fmt(p.due_at)}到期</small>{p.tasks.length?p.tasks.map(t=><button className="button" key={t.id} onClick={()=>onTask(t.id)}>{t.owner_id?'打开任务':'领取 / 分派'}</button>):<button className="button" onClick={()=>onCreateTask(p)}>创建任务</button>}</div>)}</div></Modal>}
+  {data&&forecastList&&<Modal title={`${day===0?'今天':`${day}天后`}待跟进`} onClose={()=>setForecastList(false)}>
+    <div className="wo-detail">
+      {!forecast[day].total&&<p className="wo-empty">当天暂无待跟进对象</p>}
+      {people.filter(p=>Date.parse(p.due_at)<=Date.parse(data.as_of)+day*dayMs)
+        .sort((a,b)=>Date.parse(a.due_at)-Date.parse(b.due_at)).map(p=>
+          <div className="wo-followup-row" key={p.id}>
+            <button onClick={()=>openArchive(p)}>{p.name}</button>
+            <span>{experienceLabel(p.status)}</span>
+            <span>{p.owner_name??(p.assignment==='conflict'?'多任务待核对':'待分派')}</span>
+            <small>{fmt(p.due_at)}到期</small>
+            {p.tasks.length?p.tasks.map(t=><button className="button" key={t.id} onClick={()=>onTask(t.id)}>{t.owner_id?'打开任务':'领取 / 分派'}</button>)
+              :<button className="button" onClick={()=>onCreateTask(p)}>创建任务</button>}
+          </div>)}
+    </div>
+  </Modal>}
   {editing&&data&&<OverviewEditor key={`${editing.entity}:${editing.value?.id??'new'}`} editing={editing} save={saved} close={()=>setEditing(null)}/>}
  </Root>;
 }

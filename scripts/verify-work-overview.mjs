@@ -82,6 +82,7 @@ async function assertForecastAxis(view){
  await axis.focus();await axis.press('ArrowLeft');assert.equal(await axis.inputValue(),'20');assert.match(await axis.getAttribute('aria-valuetext'),/^20天后/);await axis.press('Enter');await page.getByRole('dialog',{name:'20天后待跟进',exact:true}).waitFor();await page.keyboard.press('Escape');
  await chart.getByRole('button',{name:'7天后',exact:true}).click();await chart.screenshot({path:out+'/forecast-axis-'+view+'.png'});assert.equal(await chart.evaluate(el=>el.scrollWidth>el.clientWidth),false);
  const plot=await chart.locator('.wo-plot').boundingBox();
+ assert.ok(Math.abs(box.x+7-plot.x)<1&&Math.abs(box.width-14-plot.width)<1,'slider thumb and line share both endpoints');
  const ticks=(await chart.locator('.wo-grid-line span').allTextContents()).map(Number);
  assert.equal(ticks[0],0);
  assert.ok(ticks.length>=3&&ticks.every((v,i)=>Number.isInteger(v)&&v===i*ticks[1]&&ticks[1]>0));
@@ -99,7 +100,22 @@ async function assertForecastAxis(view){
  assert.match(await library.locator('.wo-documents a').first().getAttribute('href'),/^\/knowledge\?document=.+&scope=main$/);
  await library.screenshot({path:out+'/knowledge-'+view+'.png'});
  assert.equal(await library.evaluate(el=>el.scrollWidth>el.clientWidth),false);
- assert.equal(await chart.locator('.wo-forecast g').count(),31);
+ const points=await chart.locator('.wo-forecast polyline').evaluate(el=>Array.from(el.points,p=>[p.x,p.y]));
+ assert.equal(points.length,31);
+ assert.ok(points.every(([x,y],i)=>x===i&&Number.isInteger(y)&&y>=0&&y<=ticks.at(-1)));
+ const source=await page.request.get(base+'/api/work-overview?type=all');
+ assert.ok(source.ok());
+ const {as_of,people}=await source.json();
+ for(const [i,y] of points){
+   const due=people.filter(person=>Date.parse(person.due_at)<=Date.parse(as_of)+i*dayMs);
+   assert.equal(ticks.at(-1)-y,due.length,`forecast day ${i}`);
+ }
+ assert.equal(ticks.at(-1)-points[7][1],total);
+ assert.equal(await chart.locator('.wo-breakdown b').count(),5);
+ assert.equal(await chart.locator('.wo-forecast rect').count(),0);
+ await chart.getByRole('button',{name:'查看7天后待跟进名单',exact:true}).click();
+ assert.equal(await page.getByRole('dialog').locator('.wo-followup-row').count(),total);
+ await page.keyboard.press('Escape');
  await chart.locator('.wo-forecast').click({position:{x:plot.width/3,y:plot.height/2}});
  assert.equal(await axis.inputValue(),'10');
  await chart.getByRole('button',{name:'7天后',exact:true}).click();
@@ -138,7 +154,13 @@ try{
  await page.keyboard.press('Escape');
  await stages.getByRole('button',{name:/接触/}).click();
  assert.equal(await page.locator('.wo-row').count(),2);
- await stages.getByRole('button',{name:/全部/}).click();
+ await page.locator('.wo-forecast-filters').getByText('接触',{exact:true}).waitFor();
+ await page.getByPlaceholder('搜索名称',{exact:true}).fill('查无此名');
+ await page.getByRole('button',{name:'查看7天后待跟进名单'}).click();
+ await page.getByRole('dialog').getByText('当天暂无待跟进对象').waitFor();
+ await page.keyboard.press('Escape');
+ await page.locator('.wo-forecast-filters').getByRole('button',{name:'清除筛选'}).click();
+ assert.equal(await page.locator('.wo-forecast-filters').count(),0);
  assert.equal(await page.locator('.wo-row').count(),4);
  await page.getByRole('button',{name:'资源与缺口',exact:true}).click();
  await page.getByRole('button',{name:'可接收人数',exact:true}).click();assert.equal(await page.getByRole('button',{name:'可接收人数',exact:true}).getAttribute('aria-pressed'),'true');await page.locator('.wo-visuals').screenshot({path:out+'/capacity-and-forecast.png'});
