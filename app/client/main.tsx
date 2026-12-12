@@ -11,7 +11,7 @@ import { UnreadNav } from '../ui/UnreadNav';
 import { TopBar, IconButton, AuxiliaryToolsNav, AgentNav } from '../ui/Workspace';
 import { Icon } from '../ui/icons';
 import { PasswordInput } from '../ui/PasswordInput';
-import { watchSession } from './session-refresh';
+import { loginAndConfirm, watchSession } from './session-refresh';
 import { Avatar } from './Avatar';
 import { avatarUrl } from './AvatarEditor';
 import { UnreadBadge } from './UnreadPage';
@@ -43,20 +43,11 @@ function App() {
   const [, setLocationRevision] = useState(0);
   useEffect(() => {
     const update = () => {
-        setPath(location.pathname);
-        setLocationRevision(v => v + 1);
-      },
-      expired = () => {
-        clearUploadMemory();
-        setMember(null);
-        setNotice('登录已失效，请重新登录');
-      };
-    window.addEventListener('popstate', update);
-    window.addEventListener('cts-session-expired', expired);
-    return () => {
-      window.removeEventListener('popstate', update);
-      window.removeEventListener('cts-session-expired', expired);
+      setPath(location.pathname);
+      setLocationRevision(v => v + 1);
     };
+    window.addEventListener('popstate', update);
+    return () => window.removeEventListener('popstate', update);
   }, []);
   function navigate(next: string) {
     setMenuOpen(false);
@@ -78,7 +69,10 @@ function App() {
     return watchSession((next, restored) => {
       if (next?.id !== member?.id) clearUploadMemory();
       if (!next) {
-        if (member) setNotice('登录已失效，请重新登录');
+        if (member) {
+          setNotice('');
+          setError('登录已失效，请重新登录');
+        }
         if (restored) setLoginFormRevision(value => value + 1);
       }
       setMember(old => old?.id === next?.id && old?.version === next?.version ? old : next);
@@ -92,13 +86,8 @@ function App() {
     const form = new FormData(event.currentTarget);
     setLoginUsername(String(form.get('username') ?? '').trim());
     try {
-      const result = await api<{
-        member: Member;
-      }>('/auth/login', {
-        username: form.get('username'),
-        password: form.get('password')
-      });
-      setMember(result.member);
+      const current = await loginAndConfirm(form.get('username'), form.get('password'));
+      setMember(current);
       if (path === '/login') navigate('/');
     } catch (e) {
       setError(e instanceof ApiError && e.code === 'INVALID_LOGIN' ? '账号或密码不正确。若刚修改过密码，请检查自动填充内容，使用新密码；可点“显示”核对。' : (e as Error).message);
@@ -126,20 +115,15 @@ function App() {
       });
       passwordSaved = true;
       form.reset();
-      const result = await api<{
-        member: Member;
-      }>('/auth/login', {
-        username,
-        password: data.get('new_password')
-      });
+      const current = await loginAndConfirm(username, data.get('new_password'));
       setLoginUsername(username);
       navigate('/');
-      setMember(result.member);
+      setMember(current);
       setNotice('密码已更新');
     } catch (e) {
       if (passwordSaved) {
         setLoginUsername(username);
-        navigate('/');
+        navigate('/login');
         setMember(null);
         setError('密码已保存，但自动登录未完成。请使用刚设置的新密码登录。');
       } else setError((e as Error).message);
