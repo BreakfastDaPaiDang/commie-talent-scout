@@ -100,8 +100,8 @@ export function WorkTasksPage({
             }}>清除</button></div>}
  <div className="task-index">{visiblePersonal.length ? visiblePersonal.map(task => <TaskIndexItem key={task.id} task={task} actor={actor} selected={selectedId === task.id} onSelect={() => updateSelection(task.id)} onDismiss={() => dismiss(task.id + ':' + task.version)} />) : <p className="task-index-empty">{query.trim() ? '没有匹配的任务' : '暂时没有需要处理的任务'}</p>}</div></section>
  <TaskCompletionRecord {...completions} />
- <TaskRecommendation task={recommendation} onSelect={updateSelection} onRefresh={recommendationPool.length > 1 ? () => setRecommendationIndex(index => index + 1) : undefined} />
- </>} detail={selectedTask ? <div className="task-detail-column"><button className="text-button task-detail-back" onClick={() => updateSelection(null)}><Icon name="back" size={16} />返回任务簿</button><TaskScene key={selectedTask.id} task={selectedTask} actor={actor} onChanged={refresh} onOpenArchive={onOpenArchive} /></div> : <aside className="task-scene-empty"><h2>选择一项任务</h2><p>查看任务目的、交付要求与工作进展。</p></aside>} />}</>}
+ <TaskRecommendation listed={visiblePersonal.some(task => task.id === recommendation?.id)} task={recommendation} onSelect={updateSelection} onRefresh={recommendationPool.length > 1 ? () => setRecommendationIndex(index => index + 1) : undefined} />
+ </>} detail={selectedTask ? <div className="task-detail-column"><button className="text-button task-detail-back" onClick={() => updateSelection(null)}><Icon name="back" size={16} />返回任务簿</button><TaskScene key={selectedTask.id} task={selectedTask} actor={actor} onChanged={refresh} onOpenArchive={onOpenArchive} /></div> : <aside className="task-scene-empty">{visiblePersonal.length>0 && <h2>选择一项任务</h2>}</aside>} />}</>}
  </main>;
 }
 export type { Task } from '../shared/work-tasks';

@@ -399,7 +399,7 @@ export function KnowledgeWorkspace({api, identity}: {api: KnowledgeApi; identity
           </section>}
         </>}
         {all ? !!list.items.length && <section className="kb-index-group" aria-label="已入库">
-          <h2>已入库</h2>
+          {(drafts.items.length > 0 || tagDrafts.length > 0 || visibleReviews.length > 0 || visibleTagReviews.length > 0) && <h2>已入库</h2>}
           {renderDocuments(list.items, 'main')}
         </section> : renderDocuments(list.items, scope === 'branch' ? branchId : 'main')}
         {!listLoading && !listError && noDocuments && <p className="kb-list-message">

@@ -22,7 +22,7 @@ export function MemberBackfill({save,openArchive}: {save:(input:Input)=>Promise<
     finally { setBusy(false); }
   }
   return <main className="account-content">
-    <div className="section-title"><h1>补录历史社员</h1><p>为已经入社、遗漏登记的社员补建档案。系统会按 QQ 核对已有档案。</p></div>
+    <div className="section-title"><h1>补录历史社员</h1><p>按 QQ 核对已有档案。</p></div>
     {result ? <section className="manage-form">
       <p role="status">{result.changed ? '已补录「'+name.trim()+'」，入社依据已保存到观察记录。' : '「'+name.trim()+'」已经有正式社员档案。'}</p>
       <button className="button primary" onClick={()=>openArchive(result.id)}>查看社员档案</button>

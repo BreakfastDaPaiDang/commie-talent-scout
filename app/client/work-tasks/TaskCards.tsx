@@ -24,15 +24,17 @@ export function TaskIndexItem({
   return <TaskListRow compact={compact} stage={stage} title={taskActionTitle(task)} kind={task.labels?.[0] ?? labels[task.kind]} labels={task.labels} priority={task.priority ?? 'P2'} subject={task.archive_preview ? <><Avatar name={task.archive_preview.name} type={task.archive_preview.type} size="micro" src={avatarUrl('archive', task.archive_preview.id, task.archive_preview.version)} />{task.archive_preview.name}</> : '未关联档案'} owner={task.owner_id ? <><Avatar name={task.owner_name ?? '任务负责人'} size="micro" src={task.owner_version ? avatarUrl('member', task.owner_id, task.owner_version) : undefined} />{task.owner_id === actor.id ? '我' : task.owner_name ?? '已接取'}</> : undefined} deadline={displayDate(task.deadline_at)} remaining={remainingTime(task)} urgent={task.status === 'open' && Date.parse(task.deadline_at) - Date.now() < 86400000} selected={selected} onSelect={onSelect} onDismiss={closed ? onDismiss : undefined} />;
 }
 export function TaskRecommendation({
+  listed,
   task,
   onSelect,
   onRefresh
 }: {
+  listed: boolean;
   task: Task | null;
   onSelect: (id: string) => void;
   onRefresh?: () => void;
 }) {
-  return <TaskRecommendationCard title={task ? taskActionTitle(task) : undefined} labels={task?.labels ?? (task ? [labels[task.kind]] : [])} subject={task?.archive_preview?.name ?? '未关联档案'} deadline={task ? remainingTime(task) : undefined} purpose={task?.purpose} portrait={task?.archive_preview ? <Avatar name={task.archive_preview.name} type={task.archive_preview.type} size="small" src={avatarUrl('archive', task.archive_preview.id, task.archive_preview.version)} /> : undefined} onSelect={() => task && onSelect(task.id)} onRefresh={onRefresh} />;
+  return <TaskRecommendationCard title={task ? taskActionTitle(task) : undefined} labels={task?.labels ?? (task ? [labels[task.kind]] : [])} subject={listed ? undefined : task?.archive_preview?.name ?? '未关联档案'} deadline={!listed && task ? remainingTime(task) : undefined} purpose={task && task.purpose !== taskActionTitle(task) ? task.purpose : undefined} portrait={task?.archive_preview ? <Avatar name={task.archive_preview.name} type={task.archive_preview.type} size="small" src={avatarUrl('archive', task.archive_preview.id, task.archive_preview.version)} /> : undefined} onSelect={() => task && onSelect(task.id)} onRefresh={onRefresh} />;
 }
 export function TaskInitiator({
   task

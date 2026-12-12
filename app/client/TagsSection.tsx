@@ -199,7 +199,7 @@ export function TagLibraryPage({
   }, [isAdmin]);
   const [type, setType] = useState<Kind>('person'),
     [revision, setRevision] = useState(0);
-  return <main className="tag-library"><p className="eyebrow">共享词义 · 按需维护</p><h1>标签库</h1><p>人物与组织分别维护。先读描述，再选择适合的词义。</p><TabList id="tag-library" value={type} onChange={value => setType(value as Kind)} label="标签库" items={[{
+  return <main className="tag-library"><h1>标签库</h1><TabList id="tag-library" value={type} onChange={value => setType(value as Kind)} label="标签库" items={[{
       key: 'person',
       label: '人物标签'
     }, {
