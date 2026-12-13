@@ -18,7 +18,9 @@ export type Preference = {
   closed_history: ClosedHistoryRange;
   tag_ids: string[];
 };
-export type ListArchive = Archive & {
+export type ListArchive = Pick<Archive, 'id' | 'type' | 'name' | 'version' | 'updated_at' | 'status' | 'closed'
+  | 'person_role' | 'member_status' | 'members' | 'update_reminder' | 'observation_count' | 'latest_observation' | 'tag_summary'> & {
+  has_avatar?: boolean;
   unread_count?: number;
   search_match?: {
     observation_id: string;

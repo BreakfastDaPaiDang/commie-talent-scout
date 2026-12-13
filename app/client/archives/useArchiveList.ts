@@ -1,14 +1,17 @@
 import { type PersonScope } from "../../rules/archive-states";
 import { useEffect, useRef, useState } from 'react';
-import { api } from "../api";
+import type { Member } from '../api';
+import { archiveRowsPath, readPage } from '../navigation/page-requests';
 import type { Preference, Kind, ListArchive } from './types';
 export function useArchiveList({
+  actor,
   type,
   personScope,
   trash,
   detailOnly,
   pref
 }: {
+  actor?: Member;
   type: Kind;
   personScope: PersonScope;
   trash: boolean;
@@ -56,27 +59,15 @@ export function useArchiveList({
       let next = before ?? null,
         totals: Record<string, number> | undefined;
       do {
-        const r = await api<{
+        const r = await readPage<{
           archives: ListArchive[];
           next_cursor: string | null;
           counts?: Record<string, number>;
-        }>('/archives?' + new URLSearchParams({
-          type,
-          person_scope: personScope,
-          member_status: personScope === 'members' ? pref.status : '',
-          deleted: String(trash),
-          query: pref.query,
-          scope: trash ? 'all' : pref.scope,
-          status: personScope === 'members' ? '' : pref.status,
-          member_id: pref.member_id,
-          closed: personScope === 'members' ? 'all' : pref.closed,
-          closed_history: trash || personScope === 'members' ? 'all' : pref.closed_history,
-          tag_ids: pref.tag_ids.join(','),
-          limit: String(Math.min(100, target - collected.length)),
-          ...(next ? {
-            before: next
-          } : {})
-        }), undefined, controller.signal);
+        }>(
+          archiveRowsPath(type, personScope, trash, pref, Math.min(100, target - collected.length), next),
+          controller.signal,
+          !next && !refreshLoaded ? actor : undefined,
+        );
         if (controller.signal.aborted) return;
         collected.push(...r.archives);
         next = r.next_cursor;

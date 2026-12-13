@@ -19,12 +19,29 @@ import { MemberRemovalReview } from '../member-removal-review.ts';
 import { removalReviewRule } from '../../shared/member-removal-review.ts';
 import { workTaskListInput } from './inputs.ts';
 import { type Row } from './model.ts';
-export async function listTasks(context: ServiceContext, input: unknown = {}) {
+import { bookScope, completionCounts, type CompletionCounts } from './book.ts';
+
+const closedAtSql = `CASE WHEN t.status='open' THEN NULL ELSE COALESCE(
+        (SELECT max(e.created_at) FROM work_task_events e WHERE e.task_id=t.id AND e.kind IN ('task.completed','task.cancelled','task.expired','completed','cancelled','expired')),
+        t.completed_at
+      ) END`;
+
+export async function listTasks(context: ServiceContext, input: unknown = {}, workspace?: { view: 'book'; selected?: string } | { view: 'hall'; since: string }) {
   const a = workTaskListInput.parse(input);
   if (a.scope === 'admin') assertAdmin(context.actor);
   const where = a.state === 'open' ? ["t.status='open'"] : a.state === 'closed' ? ["t.status<>'open'"] : [],
     args: unknown[] = [];
   where.push('(t.archive_id IS NULL OR ar.id IS NOT NULL)');
+  const book = workspace?.view === 'book';
+  if (book) {
+    const scope = bookScope(context.actor.id, workspace.selected);
+    where.push(scope.sql);
+    args.push(...scope.args);
+  } else if (workspace?.view === 'hall') {
+    // Include recent updates for the monthly counters even if the closure predates the range.
+    where.push(`(t.status='open' OR julianday(t.updated_at)>=julianday(?) OR julianday(${closedAtSql})>=julianday(?))`);
+    args.push(workspace.since, workspace.since);
+  }
   if (a.archive_id) {
     where.push('t.archive_id=?');
     args.push(a.archive_id);
@@ -52,7 +69,13 @@ export async function listTasks(context: ServiceContext, input: unknown = {}) {
     args.push(context.actor.id);
   }
   const visibility = referenceVisibility(context.actor);
-  const rows = await context.stmt(`SELECT t.*,
+  // Filter and page IDs before computing previews and reading observation references.
+  const page = context.stmt(`WITH page AS MATERIALIZED (
+      SELECT t.id FROM work_tasks t
+      LEFT JOIN archives ar ON ar.id=t.archive_id AND (ar.deleted=0 OR ?='admin')
+      WHERE ${where.join(' AND ')} ORDER BY t.priority,t.updated_at DESC,t.id LIMIT ? OFFSET ?
+    )
+    SELECT t.*,
       (SELECT json_group_array(json_object('observation_id',r.id,'archive_id',r.archive_id,'content_version',r.version))
        FROM (
          SELECT o.id,o.archive_id,ov.version FROM json_each(t.result_references_json) ref
@@ -61,10 +84,7 @@ export async function listTasks(context: ServiceContext, input: unknown = {}) {
          WHERE ${visibility.sql} ORDER BY ref.key
        ) r) visible_result_references_json,
       ${followUpTaskSql} follow_up,${taskRoundStartedSql} round_started_at,${ownerRoundObservationSql} has_owner_round_observation,
-      CASE WHEN t.status='open' THEN NULL ELSE COALESCE(
-        (SELECT max(e.created_at) FROM work_task_events e WHERE e.task_id=t.id AND e.kind IN ('task.completed','task.cancelled','task.expired','completed','cancelled','expired')),
-        t.completed_at
-      ) END closed_at,
+      ${closedAtSql} closed_at,
       (SELECT name FROM members WHERE id=t.owner_id) owner_name,
       (SELECT version FROM members WHERE id=t.owner_id) owner_version,
       (SELECT name FROM members WHERE id=t.initiator_id) initiator_name,
@@ -81,9 +101,12 @@ export async function listTasks(context: ServiceContext, input: unknown = {}) {
       (SELECT count(*) FROM observations o WHERE o.archive_id=ar.id AND o.deleted=0) archive_observation_count,
       (SELECT substr(v.body,1,240) FROM observations o JOIN observation_versions v ON v.observation_id=o.id AND v.version=o.content_version WHERE o.archive_id=ar.id AND o.deleted=0 ORDER BY o.updated_at DESC,o.id DESC LIMIT 1) archive_latest_observation,
       (SELECT json_group_array(json_object('id',m.id,'name',m.name,'frozen',m.frozen)) FROM archive_bindings b JOIN members m ON m.id=b.member_id WHERE b.archive_id=ar.id AND b.status=ar.status) archive_members_json
-      FROM work_tasks t
-      LEFT JOIN archives ar ON ar.id=t.archive_id AND (ar.deleted=0 OR ?='admin')
-      WHERE ${where.join(' AND ')} ORDER BY t.priority,t.updated_at DESC,t.id LIMIT ? OFFSET ?`, ...visibility.args, context.actor.role, ...args, a.limit + 1, a.offset).all();
+      FROM page JOIN work_tasks t ON t.id=page.id
+      LEFT JOIN archives ar ON ar.id=t.archive_id
+      ORDER BY t.priority,t.updated_at DESC,t.id`, context.actor.role, ...args, a.limit + 1, a.offset, ...visibility.args);
+  const [rows, counts] = book && !a.offset && !a.query
+    ? await context.env.DB.batch([page, completionCounts(context)]) as [D1Result, D1Result<CompletionCounts>]
+    : [await page.all()];
   const next_offset = rows.results.length > a.limit ? a.offset + a.limit : null;
   const tasks = rows.results.slice(0, a.limit) as (Record<string, unknown> & {
     archive_id: string | null;
@@ -157,6 +180,7 @@ export async function listTasks(context: ServiceContext, input: unknown = {}) {
   }
   return {
     tasks,
+    ...(counts ? { completions: { ...counts.results[0] } } : {}),
     next_offset
   };
 }

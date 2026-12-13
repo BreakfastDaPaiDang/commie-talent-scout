@@ -1,3 +1,4 @@
+import type { ClosedRange } from './work-tasks/queries';
 import { useTaskList } from './work-tasks/useTaskList';
 import { TaskLabels } from "./TaskLabels";
 import { taskMatchesLabels } from "../rules/task-labels";
@@ -21,8 +22,12 @@ export function WorkTasksPage({
   actor: Member;
   onOpenArchive: (archive: ArchivePreview, taskId?: string, observationId?: string, contentVersion?: number) => void;
 }) {
+  const [view, setView] = useState<'book' | 'hall'>('book');
+  const [closedRange, setClosedRange] = useState<ClosedRange>('30');
   const {
     tasks,
+    ready,
+    completions: totals,
     loading,
     error,
     query,
@@ -32,10 +37,9 @@ export function WorkTasksPage({
     searchError,
     load,
     refresh
-  } = useTaskList();
+  } = useTaskList(actor, view === 'book' ? 'book' : closedRange);
   const workspace=useRef<HTMLElement>(null);
-  const [view, setView] = useState<'book' | 'hall'>('book'),
-    [listStatus, setListStatus] = useState('all'),
+  const [listStatus, setListStatus] = useState('all'),
     [listLabel, setListLabel] = useState<string[]>([]),
     [filtersOpen, setFiltersOpen] = useState(false),
     [dismissed, setDismissed] = useState<string[]>(() => {
@@ -48,10 +52,14 @@ export function WorkTasksPage({
   const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(location.search).get('task'));
   useLayoutEffect(()=>{if(selectedId && window.innerWidth<=700 && workspace.current)workspace.current.scrollTop=0;},[selectedId]);
   useEffect(() => {
-    const sync = () => setSelectedId(new URLSearchParams(location.search).get('task'));
+    const sync = () => {
+      const id = new URLSearchParams(location.search).get('task');
+      setSelectedId(id);
+      if (id && view === 'book' && !tasks.some(task => task.id === id)) void load();
+    };
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
-  }, []);
+  }, [tasks, view]);
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), 60000);
     return () => window.clearInterval(timer);
@@ -68,7 +76,7 @@ export function WorkTasksPage({
     if (task.status === 'completed' || (task.status === 'expired' || task.status === 'cancelled') && dismissed.includes(task.id + ':' + task.version)) return false;
     return task.status === 'open' ? task.owner_id === actor.id || task.owner_id === null : task.owner_id === actor.id || task.created_by === actor.id;
   });
-  const completions = personalTaskCompletions(tasks, actor.id);
+  const completions = totals ?? personalTaskCompletions(tasks, actor.id);
   const visiblePersonal = personal.filter(task => listStatus === 'all' || taskStage(task) === listStatus).filter(task => taskMatchesLabels(task.label_keys ?? [task.kind], listLabel)).sort(compareTaskBook);
   const dismiss = (id: string) => setDismissed(current => {
     const next = [...new Set([...current, id])];
@@ -85,6 +93,7 @@ export function WorkTasksPage({
         updateSelection(null);
       }} searchLabel="搜索任务" searchPlaceholder="搜索任务、相关对象" createControl={<CreateTask onSaved={refresh} />} /></div><nav className="task-page-tabs" aria-label="任务页面"><button className={view === 'book' ? 'active' : ''} onClick={() => {
         setView('book');
+        setClosedRange('30');
         updateSelection(null);
       }}>任务簿</button><button className={view === 'hall' ? 'active' : ''} onClick={() => {
         setView('hall');
@@ -92,7 +101,7 @@ export function WorkTasksPage({
       }}>看板大厅</button></nav>
  <PageError error={searchError} />{searching && <p role="status">正在搜索任务…</p>}
  {selectedId && !loading && !error && !selectedTask && <p className="form-error" role="alert">该任务不存在或当前不可见。<button className="text-button" onClick={() => updateSelection(null)}>返回任务簿</button></p>}
- {view === 'hall' ? <><PageError error={error} retry={() => void load()} />{loading && !tasks.length ? <p role="status">正在读取任务…</p> : <BoardHall tasks={tasks} searchTasks={searchTasks} actor={actor} selectedTask={selectedTask} onSelect={updateSelection} onChanged={refresh} onOpenArchive={onOpenArchive} />}</> : <><PageError error={error} retry={() => void load()} />{loading && !tasks.length ? <p role="status">正在读取任务…</p> : <TaskBookLayout selected={!!selectedTask} left={<>
+ {view === 'hall' ? <><PageError error={error} retry={() => void load()} />{loading && !ready ? <p role="status">正在读取任务…</p> : <BoardHall closedRange={closedRange} setClosedRange={setClosedRange} tasks={tasks} searchTasks={searchTasks} actor={actor} selectedTask={selectedTask} onSelect={updateSelection} onChanged={refresh} onOpenArchive={onOpenArchive} />}</> : <><PageError error={error} retry={() => void load()} />{loading && !ready ? <p role="status">正在读取任务…</p> : <TaskBookLayout selected={!!selectedTask} left={<>
  <section className="task-index-panel" aria-label="任务簿"><div className="task-book-toolbar"><strong>我的任务</strong><small>（{personal.length}）</small><div className="task-book-controls"><button aria-expanded={filtersOpen} onClick={() => setFiltersOpen(v => !v)}><Icon name="filter" size={16} />{listStatus !== 'all' || listLabel.length > 0 ? '已筛选' : '筛选'}</button><button aria-label="刷新任务" title="刷新任务" disabled={loading} onClick={refresh}><Icon name="history" size={17} /></button></div></div>
  {filtersOpen && <div className="task-book-filters"><label>状态<select aria-label="任务状态" value={listStatus} onChange={e => setListStatus(e.target.value)}><option value="all">全部状态</option><option value="failed">未完成关闭</option><option value="ready">待提交</option><option value="active">进行中</option><option value="waiting">待接取</option><option value="cancelled">已取消</option></select></label><TaskLabels filter value={listLabel} onChange={setListLabel} /><button className="text-button" onClick={() => {
               setListStatus('all');

@@ -1,11 +1,9 @@
-export type Member = {
+import { discardFirstPage, type Viewer } from './first-page';
+export type Member = Viewer & {
   identity_kind?: 'human' | 'service';
-  id: string;
   username: string;
   name: string;
-  role: 'admin' | 'member';
   must_change_password: boolean;
-  version: number;
   qq: string | null;
   avatar_id: string | null;
 };
@@ -35,6 +33,7 @@ export async function requestJson<T = unknown>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
+  if (body !== undefined) discardFirstPage();
   const { base, code, message } = services[service];
   const response = await fetch(base + path, {
     signal,

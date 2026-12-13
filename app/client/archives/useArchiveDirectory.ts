@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { api } from "../api";
 import type { BoundMember } from "../../shared/archives";
-export function useArchiveDirectory() {
+export function useArchiveDirectory(enabled: boolean) {
   const [directory, setDirectory] = useState<BoundMember[]>([]),
     [directoryError, setDirectoryError] = useState(''),
     [directoryRetry, setDirectoryRetry] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     setDirectoryError('');
     void (async () => {
@@ -17,7 +18,7 @@ export function useArchiveDirectory() {
     return () => {
       cancelled = true;
     };
-  }, [directoryRetry]);
+  }, [enabled, directoryRetry]);
   return {
     directory,
     directoryError,

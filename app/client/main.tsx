@@ -1,4 +1,6 @@
 import '../shared/browser-crypto';
+import { prepareRoute } from './navigation/page-requests';
+import { discardFirstPage } from './first-page';
 import { HomePage } from './HomePage';
 // Keep shared shell styles ahead of route-specific styles, as before extraction.
 import { PrimaryNavigation, PageRoutes } from './navigation/PageRoutes';
@@ -63,8 +65,12 @@ function App() {
     const navigation = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
     const returning = navigation?.type === 'reload' || navigation?.type === 'back_forward';
     readSession({retryUnauthorized: returning}).then(setMember).catch(e => {
+      discardFirstPage();
       if (!(e instanceof ApiError && e.status === 401)) setError(e.message);
     }).finally(() => setLoading(false));
+    prepareRoute(location.pathname, undefined, new URLSearchParams(location.search).get('task'));
+    window.addEventListener('pagehide', discardFirstPage);
+    return () => window.removeEventListener('pagehide', discardFirstPage);
   }, []);
   useEffect(() => {
     if (busy || loading) return;
@@ -203,7 +209,7 @@ function App() {
   const taskReturn = new URLSearchParams(location.search),
     taskReturnId = taskReturn.get('task');
   const returnToTasks = taskReturn.get('from') === 'tasks' && taskReturnId ? () => navigate(`/tasks?task=${encodeURIComponent(taskReturnId)}`) : undefined;
-  return <div className="app"><MembershipNotice key={member.id} /><TopBar onHome={() => navigate('/')} navigation={<PrimaryNavigation path={path} legacyArchiveLink={legacyArchiveLink} navigate={navigate} />} tools={<><AuxiliaryToolsNav active={path.startsWith('/tools')} onClick={() => navigate('/tools')} /><AgentNav active={path === '/agent'} onClick={() => navigate('/agent')} /><UnreadNav active={path === '/messages' || path === '/unread'} onClick={() => navigate('/messages')}><UnreadBadge key={member.id} onCount={setUnreadCount} /></UnreadNav>{member.role === 'admin' && <IconButton name="settings" label="猎头管理" onClick={() => navigate('/admin/members')} />}<details className="account-menu"><summary className="current-member" title="猎头账号"><Avatar name={member.name} src={avatarUrl('member', member.id, member.version)} size="tiny" /><span>{member.name}</span><Icon name="down" size={15} /></summary><div>{accountTools}</div></details></>} mobileTools={<IconButton name="menu" label="打开工具导航" onClick={() => setMenuOpen(v => !v)} />} />{menuOpen && <div className="mobile-menu"><button className="button" aria-current={path === '/messages' || path === '/unread' ? 'page' : undefined} onClick={() => navigate('/messages')}><Icon name="bell" />消息提醒{unreadCount > 0 && <span className="nav-unread">{unreadCount}</span>}</button><AgentNav active={path === '/agent'} onClick={() => navigate('/agent')} />{accountTools}</div>}{notice && <p className="toast" role="status">{notice}</p>}{error && <p className="form-error" role="alert">{error}</p>}
+  return <div className="app"><MembershipNotice key={member.id} /><TopBar onHome={() => navigate('/')} navigation={<PrimaryNavigation actor={member} path={path} legacyArchiveLink={legacyArchiveLink} navigate={navigate} />} tools={<><AuxiliaryToolsNav active={path.startsWith('/tools')} onClick={() => navigate('/tools')} /><AgentNav active={path === '/agent'} onClick={() => navigate('/agent')} /><UnreadNav active={path === '/messages' || path === '/unread'} onClick={() => navigate('/messages')}><UnreadBadge key={member.id} onCount={setUnreadCount} /></UnreadNav>{member.role === 'admin' && <IconButton name="settings" label="猎头管理" onClick={() => navigate('/admin/members')} />}<details className="account-menu"><summary className="current-member" title="猎头账号"><Avatar name={member.name} src={avatarUrl('member', member.id, member.version)} size="tiny" /><span>{member.name}</span><Icon name="down" size={15} /></summary><div>{accountTools}</div></details></>} mobileTools={<IconButton name="menu" label="打开工具导航" onClick={() => setMenuOpen(v => !v)} />} />{menuOpen && <div className="mobile-menu"><button className="button" aria-current={path === '/messages' || path === '/unread' ? 'page' : undefined} onClick={() => navigate('/messages')}><Icon name="bell" />消息提醒{unreadCount > 0 && <span className="nav-unread">{unreadCount}</span>}</button><AgentNav active={path === '/agent'} onClick={() => navigate('/agent')} />{accountTools}</div>}{notice && <p className="toast" role="status">{notice}</p>}{error && <p className="form-error" role="alert">{error}</p>}
     <PageRoutes member={member} path={path} navigate={navigate} refreshActor={refreshActor} unreadCount={unreadCount} returnToTasks={returnToTasks} />
   </div>;
 }

@@ -22,6 +22,12 @@ export class WorkTasks {
   list(input: unknown = {}) {
     return queries.listTasks(this.context, input);
   }
+  book(input: unknown, selected?: string) {
+    return queries.listTasks(this.context, input, { view: 'book', selected });
+  }
+  hall(input: unknown, since: string) {
+    return queries.listTasks(this.context, input, { view: 'hall', since });
+  }
   claim(input: unknown) {
     return operations.claimTask(this.context, input);
   }

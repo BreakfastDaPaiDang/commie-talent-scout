@@ -13,9 +13,15 @@ export function registerTasksRoutes(app: Hono<{ Bindings: Env }>) {
   app.post('/api/work-task-labels/create', async (c) =>
     c.json(await new WorkTaskLabels(c.env, await authenticate(c.req.raw, c.env)).create(await c.req.json())),
   );
-  app.get('/api/work-tasks', async (c) =>
-    c.json(await new WorkTasks(c.env, await authenticate(c.req.raw, c.env), 'web').list(c.req.query())),
-  );
+  app.get('/api/work-tasks', async (c) => {
+    const actor = await authenticate(c.req.raw, c.env);
+    const service = new WorkTasks(c.env, actor, 'web');
+    const query = c.req.query();
+    if (query.view === 'hall' && query.since) return c.json(await service.hall(query, query.since));
+    if (query.view !== 'book') return c.json(await service.list(query));
+    const page = await service.book({ ...query, scope: 'all', state: 'all' }, query.selected);
+    return c.json({ ...page, viewer: { id: actor.id, role: actor.role, version: actor.version } });
+  });
   app.post('/api/work-tasks/create', async (c) =>
     c.json(await new WorkTasks(c.env, await authenticate(c.req.raw, c.env), 'web').create(await c.req.json())),
   );

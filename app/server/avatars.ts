@@ -1,3 +1,4 @@
+import {archiveAvatarQQ} from './archive-avatar.ts';
 import {z} from 'zod';
 import {command,requestId,expectedVersion,type Source} from './commands.ts';
 import {Images,boundedImageBody} from './images.ts';
@@ -49,7 +50,7 @@ export class Avatars{
    }
    throw new Failure(404,'AVATAR_UNAVAILABLE','服务主体头像暂不可用');
   }
-  const qq=type==='member'?row.qq:row.type==='person'?(JSON.parse(row.contacts_json??'[]') as {type:string;value:string}[]).find(c=>c.type.toUpperCase()==='QQ'&&/^\d{5,20}$/.test(c.value))?.value:null;
+  const qq=type==='member'?row.qq:archiveAvatarQQ(row.type,JSON.parse(row.contacts_json??'[]'));
   if(qq&&/^\d{5,20}$/.test(qq)){const response=await this.qq(qq,requestHeaders);if(response)return response;}
   throw new Failure(404,'AVATAR_UNAVAILABLE','暂无可用头像');
  }
