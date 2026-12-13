@@ -57,3 +57,8 @@ export const observationSummary =
   '(SELECT count(*) FROM observations o WHERE o.archive_id=a.id AND o.deleted=0) observation_count,(SELECT substr(v.body,1,240) FROM observations o JOIN observation_versions v ON v.observation_id=o.id AND v.version=o.content_version WHERE o.archive_id=a.id AND o.deleted=0 ORDER BY o.updated_at DESC,o.id DESC LIMIT 1) latest_observation';
 export const currentMembers =
   "(SELECT json_group_array(json_object('id',m.id,'name',m.name,'frozen',m.frozen)) FROM archive_bindings b JOIN members m ON m.id=b.member_id WHERE b.archive_id=a.id AND b.status=a.status) members_json";
+export const allBindings = `(SELECT json_group_array(json_object(
+  'status',status,'id',id,'name',name,'frozen',frozen))
+  FROM (SELECT b.status,m.id,m.name,m.frozen FROM archive_bindings b
+    JOIN members m ON m.id=b.member_id WHERE b.archive_id=a.id ORDER BY m.name,m.id)
+) bindings_json`;

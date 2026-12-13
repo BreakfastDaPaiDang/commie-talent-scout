@@ -65,13 +65,13 @@ export function ArchiveDetail({
   // A mounted detail represents one opening. Count, editor and content refreshes may
   // fetch newer data, but must never expand the original personal read snapshot.
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setError('');
     api<{
       archive: ArchiveWithTasks;
       archive_reading?: ArchiveReadDelivery | null;
-    }>('/archives/' + id).then(r => {
-      if (!cancelled) {
+    }>('/archives/' + id, undefined, controller.signal).then(r => {
+      if (!controller.signal.aborted) {
         if (['/', '/members'].includes(location.pathname) && r.archive.type === 'person' && archivePath(r.archive) !== location.pathname) {
           if (new URLSearchParams(location.search).get('archive') !== id) {
             onBack?.();
@@ -85,13 +85,13 @@ export function ArchiveDetail({
         onLoaded(r.archive);
       }
     }).catch(e => {
-      if (!cancelled) {
+      if (!controller.signal.aborted) {
         setArchive(null);
         setError(e.message);
       }
     });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [id, revision, retry]);
   useLayoutEffect(() => {

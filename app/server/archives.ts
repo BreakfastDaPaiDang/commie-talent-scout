@@ -10,11 +10,11 @@ import {Failure, now, uid, type Actor, type Env} from './types.ts';
 import {isClosedState, isMemberArchive, archivePath, type PersonRole} from '../rules/archive-states.ts';
 import {assertReopenAllowed, assertStateAndResponsibility, planArchiveEffects, transitionChanged, preparePersonnelTask, personnelTaskStatements} from '../rules/archive-lifecycle.ts';
 import {memberArchiveSql} from '../rules/person-identity.ts';
-import {TagState, evidenceVisibilitySql, type TagBinding} from './tag-state.ts';
+import {TagState, evidenceVisibilitySql, tagSummarySql, type TagLabel, type TagBinding} from './tag-state.ts';
 import {Reading, eventVisibility, unreadPredicate} from './reading.ts';
 import {contactReminder} from '../rules/contact-reminders.ts';
 import {archiveCreateInput,archiveUpdateInput,archiveListInput,archiveStateInput,archiveDeletionInput} from './archive-inputs.ts';
-import {type Row, present, observationSummary, currentMembers} from './archive-presentation.ts';
+import {type Row, present, observationSummary, currentMembers, allBindings} from './archive-presentation.ts';
 export type {Archive,BoundMember} from '../shared/archives.ts';
 
 // Archives owns the version/closed transaction boundary used by profile and future content changes.
@@ -23,20 +23,28 @@ export class Archives{
  url(archive:{id:string;type:'person'|'org';status?:string;person_role?:PersonRole|null}){return `${this.env.APP_ORIGIN}${archivePath({...archive,status:archive.status??''})}?archive=${archive.id}`;}
  stmt(sql:string,...args:unknown[]){return this.env.DB.prepare(sql).bind(...args);}
  async get(id:string,version?:number,open=false){
-  z.uuid().parse(id);const row=await this.stmt(`SELECT a.*,${currentMembers},${observationSummary} FROM archives a WHERE a.id=?`,id).first<Row>();
+  z.uuid().parse(id);const row=await this.stmt(`SELECT a.*,${currentMembers},${observationSummary},${allBindings} FROM archives a WHERE a.id=?`,id).first<Row&{bindings_json:string}>();
   if(!row||(row.deleted&&this.actor.role!=='admin'))throw new Failure(404,'NOT_FOUND','档案不存在或无权读取');
   if(row.deleted&&(open||version!==undefined))throw new Failure(409,'ARCHIVE_DELETED','档案已删除，请先恢复档案');
   if(open&&row.closed)throw new Failure(409,'ARCHIVE_CLOSED','档案已关闭，请先核对；修改不能替代显式重新开启');
   if(version!==undefined&&row.version!==version)throw new Failure(409,'VERSION_CONFLICT','档案已被更新，请重新读取后核对');
-  const archive=present(row),bindings=await this.stmt('SELECT b.status,m.id,m.name,m.frozen FROM archive_bindings b JOIN members m ON m.id=b.member_id WHERE b.archive_id=? ORDER BY m.name,m.id',id).all<BoundMember&{status:string}>();
-  for(const {status,...m} of bindings.results)(archive.bindings[status]??=[]).push({...m,frozen:!!m.frozen});
+  const {bindings_json,...fields}=row,archive=present(fields);
+  for(const {status,...m} of JSON.parse(bindings_json) as (BoundMember&{status:string})[])(archive.bindings[status]??=[]).push({...m,frozen:!!m.frozen});
   return archive;
  }
  guard(id:string,version:number,key:string,open=true){return this.stmt(`INSERT INTO mutation_guards VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM archives WHERE id=? AND version=? AND deleted=0 ${open?'AND closed=0':''}) THEN 1 ELSE 0 END)`,key,id,version);}
  event(id:string,kind:string,before:unknown,after:unknown,at=now(),observationId:string|null=null){return this.stmt('INSERT INTO archive_events(id,archive_id,actor_id,source,kind,before_json,after_json,observation_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)',uid(),id,this.actor.id,this.source,kind,JSON.stringify(before),JSON.stringify(after),observationId,at);}
- async detail(id:string){const archive=await this.get(id);const tasks=await this.stmt(`SELECT t.id,t.kind,t.title,t.purpose,t.delivery,t.status,t.owner_id,(SELECT name FROM members WHERE id=t.owner_id) owner_name,(SELECT version FROM members WHERE id=t.owner_id) owner_version,t.deadline_at,t.created_at,t.updated_at,t.version,t.result_kind,t.result_text FROM work_tasks t WHERE t.archive_id=? ORDER BY CASE WHEN t.status='open' THEN 0 ELSE 1 END,t.deadline_at DESC,t.created_at DESC,t.id DESC LIMIT 30`,id).all();
-  const counts=await this.stmt("SELECT count(*) FILTER (WHERE status='open') open, count(*) FILTER (WHERE status<>'open') closed FROM work_tasks WHERE archive_id=?",id).first<{open:number;closed:number}>();
-  return {archive:{...archive,url:this.url(archive),tags:await new TagState(this.env,this.actor).list(id,archive.closed||archive.deleted,archive.deleted?archive.deleted_snapshot_version:archive.tag_snapshot_version),work_tasks:tasks.results,open_task_count:counts?.open??0,has_closed_tasks:!!counts?.closed}};
+ async detail(id:string){
+  const archive=await this.get(id);
+  const [[tasks,totals],tags]=await Promise.all([
+   this.env.DB.batch([
+    this.stmt(`SELECT t.id,t.kind,t.title,t.purpose,t.delivery,t.status,t.owner_id,(SELECT name FROM members WHERE id=t.owner_id) owner_name,(SELECT version FROM members WHERE id=t.owner_id) owner_version,t.deadline_at,t.created_at,t.updated_at,t.version,t.result_kind,t.result_text FROM work_tasks t WHERE t.archive_id=? ORDER BY CASE WHEN t.status='open' THEN 0 ELSE 1 END,t.deadline_at DESC,t.created_at DESC,t.id DESC LIMIT 30`,id),
+    this.stmt("SELECT count(*) FILTER (WHERE status='open') open, count(*) FILTER (WHERE status<>'open') closed FROM work_tasks WHERE archive_id=?",id),
+   ]) as Promise<[D1Result,D1Result<{open:number;closed:number}>]>,
+   new TagState(this.env,this.actor).list(id,archive.closed||archive.deleted,archive.deleted?archive.deleted_snapshot_version:archive.tag_snapshot_version),
+  ]);
+  const counts=totals.results[0];
+  return {archive:{...archive,url:this.url(archive),tags,work_tasks:tasks.results,open_task_count:counts?.open??0,has_closed_tasks:!!counts?.closed}};
  }
  async list(input:unknown){
   const a=archiveListInput.parse(input),position=archiveCursor(a.before);if(a.deleted)assertAdmin(this.actor);const where=['a.type=?','a.deleted=?'],args:unknown[]=[a.type,a.deleted?1:0],unread=unreadPredicate(this.actor);
@@ -65,13 +73,33 @@ export class Archives{
    args.push(JSON.stringify(groups),this.actor.id,this.actor.role,this.actor.id,this.actor.role);
   }
   const mine="EXISTS(SELECT 1 FROM archive_bindings b WHERE b.archive_id=a.id AND b.status=a.status AND b.member_id=?)";
-  const counts=a.before?undefined:await this.stmt(`SELECT count(*) AS 'all',coalesce(sum(CASE WHEN ${mine} THEN 1 ELSE 0 END),0) mine,coalesce(sum(CASE WHEN EXISTS(SELECT 1 FROM archive_events e WHERE e.archive_id=a.id AND ${unread.sql}) THEN 1 ELSE 0 END),0) unread FROM archives a WHERE ${where.join(' AND ')}`,this.actor.id,...unread.args,...args).first<{all:number;mine:number;unread:number}>();
+  const countQuery=a.before?undefined: this.stmt(`SELECT count(*) AS 'all',coalesce(sum(CASE WHEN ${mine} THEN 1 ELSE 0 END),0) mine,coalesce(sum(CASE WHEN EXISTS(SELECT 1 FROM archive_events e WHERE e.archive_id=a.id AND ${unread.sql}) THEN 1 ELSE 0 END),0) unread FROM archives a WHERE ${where.join(' AND ')}`,this.actor.id,...unread.args,...args);
   if(a.scope==='mine'){where.push(mine);args.push(this.actor.id);}
   if(a.scope==='unread'){where.push(`EXISTS(SELECT 1 FROM archive_events e WHERE e.archive_id=a.id AND ${unread.sql})`);args.push(...unread.args);}
   if(position.after){const p=position.after;where.push('(a._priority>? OR (a._priority=? AND (a._sort>? OR (a._sort=? AND a.id<?))))');args.push(p.priority,p.priority,p.sort,p.sort,p.id);}
-  const rows=await this.stmt(`${archiveOrderCte} SELECT a.*,${currentMembers},${observationSummary},(SELECT count(*) FROM archive_events e WHERE e.archive_id=a.id AND ${unread.sql}) unread_count,${a.query?'('+match+')':'NULL'} search_match_json FROM ranked a WHERE ${where.join(' AND ')} ORDER BY a._priority ASC,a._sort ASC,a.id DESC LIMIT ?`,position.at,...unread.args,...(a.query?[a.query,value]:[]),...args,a.limit+1).all<Row&{unread_count:number;search_match_json:string|null;_priority:number;_sort:number;_due:number|null;_updated_ms:number}>();
-  const page=rows.results.slice(0,a.limit),items=page.map(({search_match_json,_priority,_sort,_due,_updated_ms,...row})=>({...present(row,position.at),unread_count:row.unread_count,search_match:search_match_json?JSON.parse(search_match_json):null})),last=page.at(-1),summaries=await new TagState(this.env,this.actor).summaries(items.map(i=>i.id));
-  return {counts:counts?{...counts}:undefined,archives:items.map(item=>{const {tags:_,...summary}=item;return {...summary,url:this.url(item),tag_summary:summaries.get(item.id)??{tags:[],total:0}};}),next_cursor:rows.results.length>a.limit&&last?nextArchiveCursor(position.at,last):null};
+  // Sort narrow keys first. Members, observations, unread events and visible tags
+  // are projected only for this page, in the same D1 trip as the scope counts.
+  const pageQuery=this.stmt(`${archiveOrderCte}, page AS MATERIALIZED (
+   SELECT a.id,a._priority,a._sort FROM ranked a WHERE ${where.join(' AND ')}
+   ORDER BY a._priority,a._sort,a.id DESC LIMIT ?
+  )
+  SELECT a.*,p._priority,p._sort,${currentMembers},${observationSummary},
+   (SELECT count(*) FROM archive_events e WHERE e.archive_id=a.id AND ${unread.sql}) unread_count,
+   ${a.query?'('+match+')':'NULL'} search_match_json,${tagSummarySql} tag_summary_json
+  FROM page p JOIN archives a ON a.id=p.id ORDER BY p._priority,p._sort,p.id DESC`,
+  position.at,...args,a.limit+1,...unread.args,...(a.query?[a.query,value]:[]),this.actor.id,this.actor.role);
+  type PageRow=Row&{unread_count:number;search_match_json:string|null;tag_summary_json:string;_priority:number;_sort:number};
+  type Counts={all:number;mine:number;unread:number};
+  const [rows,totals]=countQuery
+   ? await this.env.DB.batch([pageQuery,countQuery]) as [D1Result<PageRow>,D1Result<Counts>]
+   : [await pageQuery.all<PageRow>()];
+  const page=rows.results.slice(0,a.limit),last=page.at(-1);
+  const archives=page.map(({search_match_json,tag_summary_json,_priority,_sort,...row})=>{
+   const {tags:_,...item}=present(row,position.at);
+   return {...item,url:this.url(item),unread_count:row.unread_count,search_match:search_match_json?JSON.parse(search_match_json):null,
+    tag_summary:JSON.parse(tag_summary_json) as {tags:TagLabel[];total:number}};
+  });
+  return {counts:totals?{...totals.results[0]}:undefined,archives,next_cursor:rows.results.length>a.limit&&last?nextArchiveCursor(position.at,last):null};
  }
  async setDeleted(input:unknown,deleted:boolean){
   const a=archiveDeletionInput.parse(input);return command(this.env,this.actor,{requestId:a.request_id,operation:deleted?'archive.delete':'archive.restore',parameters:a,requireAdmin:true},async()=>{

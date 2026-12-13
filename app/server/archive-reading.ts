@@ -15,14 +15,16 @@ export class ArchiveReading{
   z.uuid().parse(id);const ticket=uid(),key=uid(),unread=unreadPredicate(this.actor);
   // Freeze both the event boundary and the currently visible unread set. An old
   // hidden evidence event must not become acknowledged if its source is restored later.
-  try{await this.env.DB.batch([
+  try{const results=await this.env.DB.batch<{through_seq:number}>([
    authGuard(this.env,this.actor,key,this.actor.role==='admin'),
    this.stmt('INSERT INTO archive_reading_deliveries(id,credential_id,member_id,archive_id,through_seq,expires_at) SELECT ?,?,?,a.id,coalesce((SELECT max(seq) FROM archive_events WHERE archive_id=a.id),0),? FROM archives a WHERE a.id=? AND a.deleted=0',ticket,this.actor.credential_id,this.actor.id,new Date(Date.now()+86400000).toISOString(),id),
    this.stmt(`INSERT INTO archive_reading_delivery_events SELECT d.id,e.id FROM archive_reading_deliveries d JOIN archive_events e ON e.archive_id=d.archive_id AND e.seq<=d.through_seq WHERE d.id=? AND ${unread.sql}`,ticket,...unread.args),
    this.stmt('DELETE FROM mutation_guards WHERE id=?',key),
-  ]);}catch(error){if(String(error).includes('CHECK constraint'))throw new Failure(409,'READING_EXPIRED','账号或连接已变更，请重新打开档案');throw error;}
-  const head=await this.stmt('SELECT through_seq FROM archive_reading_deliveries WHERE id=?',ticket).first<{through_seq:number}>();
+   this.stmt('SELECT through_seq FROM archive_reading_deliveries WHERE id=?',ticket),
+  ]);
+  const head=results.at(-1)?.results[0];
   return head?{ticket,archive_id:id,through_seq:head.through_seq}:null;
+  }catch(error){if(String(error).includes('CHECK constraint'))throw new Failure(409,'READING_EXPIRED','账号或连接已变更，请重新打开档案');throw error;}
  }
  async confirm(value:unknown):Promise<ArchiveReadConfirmation>{
   const {ticket}=input.parse(value),at=now(),receipt=await this.stmt('SELECT d.archive_id,d.through_seq FROM archive_reading_deliveries d JOIN archives a ON a.id=d.archive_id WHERE d.id=? AND d.credential_id=? AND d.member_id=? AND d.expires_at>? AND a.deleted=0',ticket,this.actor.credential_id,this.actor.id,at).first<{archive_id:string;through_seq:number}>();

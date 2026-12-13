@@ -17,29 +17,39 @@ export function useArchiveList({
 }) {
   const [items, setItems] = useState<ListArchive[]>([]),
     [cursor, setCursor] = useState<string | null>(null),
-    [loading, setLoading] = useState(true),
+    [loading, setLoading] = useState<'foreground' | 'background' | null>('foreground'),
+    [pendingRead, setPendingRead] = useState(false),
     [error, setError] = useState(''),
     [revision, setRevision] = useState(0);
   const [counts, setCounts] = useState<Record<string, number>>();
-  const request = useRef(0);
+  const request = useRef<AbortController | null>(null);
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const changed = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => setRevision(n => n + 1), 750);
+    let confirmedTimer: ReturnType<typeof setTimeout>, staleTimer: ReturnType<typeof setTimeout>;
+    const confirmed = () => {
+      clearTimeout(confirmedTimer);
+      confirmedTimer = setTimeout(() => setPendingRead(true), 750);
     };
-    window.addEventListener('cts-reading-confirmed', changed);
-    window.addEventListener('cts-reading-stale', changed);
+    const stale = () => {
+      clearTimeout(confirmedTimer);
+      clearTimeout(staleTimer);
+      staleTimer = setTimeout(() => setRevision(n => n + 1), 750);
+    };
+    window.addEventListener('cts-reading-confirmed', confirmed);
+    window.addEventListener('cts-reading-stale', stale);
     return () => {
-      clearTimeout(timer);
-      window.removeEventListener('cts-reading-confirmed', changed);
-      window.removeEventListener('cts-reading-stale', changed);
+      clearTimeout(confirmedTimer);
+      clearTimeout(staleTimer);
+      window.removeEventListener('cts-reading-confirmed', confirmed);
+      window.removeEventListener('cts-reading-stale', stale);
     };
   }, []);
   async function load(before?: string, refreshLoaded = false) {
-    const sequence = ++request.current,
+    request.current?.abort();
+    const controller = new AbortController(),
       target = refreshLoaded ? Math.max(30, items.length) : 30;
-    setLoading(true);
+    request.current = controller;
+    setPendingRead(false);
+    setLoading(refreshLoaded ? 'background' : 'foreground');
     setError('');
     try {
       const collected: ListArchive[] = [];
@@ -66,8 +76,8 @@ export function useArchiveList({
           ...(next ? {
             before: next
           } : {})
-        }));
-        if (sequence !== request.current) return;
+        }), undefined, controller.signal);
+        if (controller.signal.aborted) return;
         collected.push(...r.archives);
         next = r.next_cursor;
         if (r.counts) totals = r.counts;
@@ -76,14 +86,17 @@ export function useArchiveList({
       setCursor(next);
       if (totals) setCounts(totals);
     } catch (e) {
-      if (sequence === request.current) setError((e as Error).message);
+      if (!controller.signal.aborted) setError((e as Error).message);
     } finally {
-      if (sequence === request.current) setLoading(false);
+      if (!controller.signal.aborted) {
+        request.current = null;
+        setLoading(null);
+      }
     }
   }
   const periodicReload = useRef(() => {});
   periodicReload.current = () => {
-    if (!detailOnly && !loading && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) void load(undefined, true);
+    if (!detailOnly && !request.current && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) void load(undefined, true);
   };
   useEffect(() => {
     const refresh = () => periodicReload.current(),
@@ -99,15 +112,20 @@ export function useArchiveList({
   useEffect(() => {
     if (!detailOnly) void load();
     return () => {
-      request.current++;
+      request.current?.abort();
+      request.current = null;
     };
   }, [type, personScope, pref.query, pref.scope, pref.status, pref.member_id, pref.closed, pref.closed_history, pref.tag_ids.join(','), revision, detailOnly]);
+  // An acknowledgement changes unread counts, not the detail snapshot. Let an in-flight page finish first.
+  useEffect(() => {
+    if (pendingRead && !loading && !detailOnly && !request.current) void load(undefined, true);
+  }, [pendingRead, loading, detailOnly]);
   return {
     revision,
     setError,
     items,
     cursor,
-    loading,
+    loading: loading === 'foreground',
     error,
     counts,
     load,
