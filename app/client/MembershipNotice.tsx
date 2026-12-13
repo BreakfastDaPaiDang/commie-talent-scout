@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {FeishuInvitation} from '../ui/FeishuInvitation';
 import type {MembershipResult} from '../shared/feishu-invitation';
 const eventName='cts-membership-joined';

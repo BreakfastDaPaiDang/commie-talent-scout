@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-import React,{act} from 'react';
+import {act} from 'react';
 import type {StatisticsQuery,StatisticsResult} from '../app/shared/statistics';
 
 test('statistics ignores late responses after replacing the loader and clears old values on refresh failures',async()=>{

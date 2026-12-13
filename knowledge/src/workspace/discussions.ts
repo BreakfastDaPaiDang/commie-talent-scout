@@ -6,7 +6,7 @@ import { commitAncestry, getDocument, getBranch, getVersion } from './records.ts
 import { isCategoryPublic, getCategory } from './categories.ts';
 import { getIssue } from './issue-queries.ts';
 import { getMergeRequest, qualifiedAlternatives } from './review-queries.ts';
-import { workspaceSchemas } from './inputs.ts';
+import { workspaceSchemas } from '../workspace-schemas.ts';
 import { acceptedCommentVersion, documentCommentScope, getReviewDocument, publishedDocumentReviews } from './document-activity.ts';
 export async function createIssue(context: ServiceContext, input: unknown) {
   const a = workspaceSchemas.issue.parse(input);

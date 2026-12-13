@@ -65,3 +65,10 @@ export async function changePassword(env: Env, actor: Actor, input: unknown) {
 export function sessionCookie(secret: string, request: Request, expired=false,maxAge=604800) {
   return `${cookieName}=${secret}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${expired?0:maxAge}${new URL(request.url).protocol==='https:'?'; Secure':''}`;
 }
+
+export async function logout(request: Request, env: Env) {
+  try {
+    const actor=await authenticate(request,env,true);
+    await env.DB.prepare('UPDATE credentials SET revoked_at=? WHERE id=?').bind(now(),actor.credential_id).run();
+  } catch(error) { if(!(error instanceof Failure&&error.status===401)) throw error; }
+}

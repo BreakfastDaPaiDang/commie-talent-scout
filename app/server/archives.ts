@@ -1,39 +1,21 @@
-import type {Archive,BoundMember} from '../shared/archives.ts';
-export type {Archive,BoundMember} from '../shared/archives.ts';
-import {storedMemberStatus,effectiveMemberStatus} from '../rules/archive-states.ts';
+import type {Archive, BoundMember} from '../shared/archives.ts';
+import {storedMemberStatus} from '../rules/archive-states.ts';
 import {prepareArchiveAccount} from '../rules/person-account.ts';
 import {planArchiveTaskCleanup} from '../rules/archive-task-cleanup.ts';
-import {archiveOrderCte,archiveCursor,nextArchiveCursor} from './archive-order.ts';
-import {archiveReminder,type ArchiveReminder} from '../rules/archive-reminders.ts';
+import {archiveOrderCte, archiveCursor, nextArchiveCursor} from './archive-order.ts';
 import {z} from 'zod';
 import {assertAdmin} from './credentials.ts';
-import {command,requestId,expectedVersion,type Source} from './commands.ts';
-import {Failure,now,uid,type Actor,type Env} from './types.ts';
-import {isClosedState,personStates,orgStates,memberBasicStates,isMemberArchive,archivePath,type PersonRole,type MemberBasicState} from '../rules/archive-states.ts';
-import {assertReopenAllowed,assertStateAndResponsibility,planArchiveEffects,transitionChanged,preparePersonnelTask,personnelTaskStatements} from '../rules/archive-lifecycle.ts';
+import {command, type Source} from './commands.ts';
+import {Failure, now, uid, type Actor, type Env} from './types.ts';
+import {isClosedState, isMemberArchive, archivePath, type PersonRole} from '../rules/archive-states.ts';
+import {assertReopenAllowed, assertStateAndResponsibility, planArchiveEffects, transitionChanged, preparePersonnelTask, personnelTaskStatements} from '../rules/archive-lifecycle.ts';
 import {memberArchiveSql} from '../rules/person-identity.ts';
-import {TagState,evidenceVisibilitySql,type TagBinding,type TagLabel} from './tag-state.ts';
-import {Reading,eventVisibility,unreadPredicate} from './reading.ts';
-import {contactReminder,type ContactReminder} from '../rules/contact-reminders.ts';
-
-export const archiveType=z.enum(['person','org']);
-const contact=z.object({type:z.string().trim().min(1).max(40),value:z.string().trim().min(1).max(500),note:z.string().trim().max(500).default('')}).strict().refine(c=>c.type.toUpperCase()!=='QQ'||/^\d{5,20}$/.test(c.value),{message:'QQ 使用 5–20 位数字字符串',path:['value']});
-const link=z.object({label:z.string().trim().max(100).default(''),url:z.url().max(2000).refine(v=>['https:','http:'].includes(new URL(v).protocol),'链接仅支持 http 或 https')}).strict();
-const profile={name:z.string().trim().min(1,'名称不能为空').max(120),contacts:z.array(contact).max(20).default([]),links:z.array(link).max(20).default([])};
-const statusInput=z.enum([...personStates,...orgStates]);
-const memberIds=z.array(z.uuid()).max(50).transform(ids=>[...new Set(ids)].sort());
-const currentNeed=z.string().trim().max(5000);
-export const archiveCreateInput=z.object({type:archiveType,...profile,linked_account_id:z.uuid().nullable().default(null),current_need:currentNeed.default(''),member_status:z.enum(memberBasicStates).optional(),status:statusInput.default('\u89c6\u5978\u89c2\u5bdf'),member_ids:memberIds.default([]),request_id:requestId}).strict();
-export const archiveUpdateInput=z.object({id:z.uuid(),expected_version:expectedVersion,...profile,linked_account_id:z.uuid().nullable().optional(),current_need:currentNeed.optional(),contacts:z.array(contact).max(20),links:z.array(link).max(20),request_id:requestId}).strict();
-export const archiveStateInput=z.object({id:z.uuid(),expected_version:expectedVersion,status:statusInput,member_status:z.enum(memberBasicStates).optional(),membership_action:z.enum(['leave','to_friend']).optional(),deadline_at:z.string().datetime().optional(),member_ids:memberIds,request_id:requestId}).strict();
-export const archiveDeletionInput=z.object({id:z.uuid(),expected_version:expectedVersion,request_id:requestId}).strict();
-export const archiveListInput=z.object({type:archiveType,person_scope:z.enum(['all','external','members']).default('all').describe('Person range: external excludes members; members includes joined people; all preserves existing queries.'),deleted:z.union([z.boolean(),z.enum(['true','false']).transform(v=>v==='true')]).default(false),query:z.string().trim().max(200).default(''),scope:z.enum(['all','mine','unread']).default('all').describe('mine 为关联我：当前状态关联成员包含调用者，不限工作或开启状态，仍遵循其他筛选和删除权限。'),status:z.string().max(80).default(''),member_status:z.enum([...memberBasicStates,'']).default(''),member_id:z.union([z.uuid(),z.literal('')]).default(''),closed:z.enum(['all','open','closed']).default('all'),closed_history:z.enum(['30','90','all']).default('all').describe('已关闭档案的关闭时间范围：最近30天、90天或全部。仅影响关闭档案；未传时保留全部历史，网页默认30天。'),tag_ids:z.array(z.uuid()).max(30).default([]).describe('按当前词库类别分组：同类别任一标签匹配、不同类别同时匹配。关闭档案按冻结绑定匹配稳定标签 ID；仅计入当前成员可见的来源。'),limit:z.coerce.number().int().min(1).max(100).default(30),before:z.string().max(150).optional()});
-type Row={member_work_paused:number;linked_account_id:string|null;id:string;type:'person'|'org';name:string;contacts_json:string;links_json:string;current_need:string;status:string;person_role:PersonRole|null;member_status:MemberBasicState|null;closed:number;deleted:number;deleted_at:string|null;deleted_by:string|null;deleted_snapshot_version:number|null;last_open_status:string|null;avatar_id:string|null;created_by:string;created_at:string;updated_at:string;version:number;tag_snapshot_version:number|null};
-
-
-function present(row:Row&{members_json?:string;observation_count?:number;latest_observation?:string|null},at=Date.now()):Archive{const {contacts_json,links_json,members_json,member_work_paused,...rest}=row;const contacts=JSON.parse(contacts_json) as z.infer<typeof contact>[];return {...rest,person_role:row.type==='person'?(isMemberArchive(row)?'member':'external'):null,member_status:isMemberArchive(row)?effectiveMemberStatus(row.member_status,member_work_paused):null,closed:!!row.closed,deleted:!!row.deleted,update_reminder:archiveReminder({...row,closed:!!row.closed,deleted:!!row.deleted},at),contact_reminder:contactReminder(row.type,row.status,contacts),contacts,links:JSON.parse(links_json),observation_count:row.observation_count??0,latest_observation:row.latest_observation??null,members:JSON.parse(members_json??'[]').map((m:BoundMember)=>({...m,frozen:!!m.frozen})),bindings:{},tags:[]};}
-const observationSummary="(SELECT count(*) FROM observations o WHERE o.archive_id=a.id AND o.deleted=0) observation_count,(SELECT substr(v.body,1,240) FROM observations o JOIN observation_versions v ON v.observation_id=o.id AND v.version=o.content_version WHERE o.archive_id=a.id AND o.deleted=0 ORDER BY o.updated_at DESC,o.id DESC LIMIT 1) latest_observation";
-const currentMembers="(SELECT json_group_array(json_object('id',m.id,'name',m.name,'frozen',m.frozen)) FROM archive_bindings b JOIN members m ON m.id=b.member_id WHERE b.archive_id=a.id AND b.status=a.status) members_json";
+import {TagState, evidenceVisibilitySql, type TagBinding} from './tag-state.ts';
+import {Reading, eventVisibility, unreadPredicate} from './reading.ts';
+import {contactReminder} from '../rules/contact-reminders.ts';
+import {archiveCreateInput,archiveUpdateInput,archiveListInput,archiveStateInput,archiveDeletionInput} from './archive-inputs.ts';
+import {type Row, present, observationSummary, currentMembers} from './archive-presentation.ts';
+export type {Archive,BoundMember} from '../shared/archives.ts';
 
 // Archives owns the version/closed transaction boundary used by profile and future content changes.
 export class Archives{

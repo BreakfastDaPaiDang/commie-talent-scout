@@ -7,7 +7,7 @@ import { getBranch, assertEditable, getDocument, prepareCommit } from './records
 import { branchDiff } from './documents.ts';
 import { getMergeRequest, hasReviewAlternative, matchingReviewSubmission, qualifiedAlternatives, reviewExpiresAt } from './review-queries.ts';
 import { getIssue } from './issue-queries.ts';
-import { workspaceSchemas } from './inputs.ts';
+import { workspaceSchemas } from '../workspace-schemas.ts';
 import { canPublishPersonalDocument, findPersonalPublication, publishPersonalDocument } from './personal-publication.ts';
 function singleDocumentRequired() {
   return new KnowledgeError(409, 'SINGLE_DOCUMENT_REVIEW_REQUIRED', '审核须按文档分别提交，请打开候选并逐篇重新提交');

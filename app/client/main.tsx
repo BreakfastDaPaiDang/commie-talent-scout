@@ -14,7 +14,7 @@ import { PasswordInput } from '../ui/PasswordInput';
 import { loginAndConfirm, readSession, watchSession } from './session-refresh';
 import { Avatar } from './Avatar';
 import { avatarUrl } from './AvatarEditor';
-import { UnreadBadge } from './UnreadPage';
+import { UnreadBadge } from './UnreadBadge';
 import './reading.css';
 import { clearUploadMemory } from './Images';
 import { useEffect, useRef, useState, type FormEvent } from 'react';

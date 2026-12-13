@@ -1,10 +1,10 @@
+import type {ReadDelivery} from '../shared/reading.ts';
 import {z} from 'zod';
 import {now,uid,type Actor,type Env} from './types.ts';
 import {eventVisibility,unreadPredicate} from './reading-predicates.ts';
 export {eventVisibility,unreadPredicate} from './reading-predicates.ts';
 import {NotificationQuery} from './notification-query.ts';
 
-export type ReadDelivery={event_id:string;ticket:string};
 export const confirmReadingInput=z.object({tickets:z.array(z.uuid()).min(1).max(100)}).strict();
 export const unreadListInput=z.object({archive_id:z.uuid().optional(),exclude_archive_id:z.uuid().optional(),exclude_event_id:z.uuid().optional(),before:z.coerce.number().int().positive().optional(),snapshot:z.coerce.number().int().nonnegative().optional(),limit:z.coerce.number().int().min(1).max(100).default(30)});
 // A GET only creates a delivery receipt. The recipient confirms it after receiving/rendering

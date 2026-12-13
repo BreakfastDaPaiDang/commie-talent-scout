@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Modal} from '../ui/Modal';
 import {api} from './api';
 import {PageError,CallDetails,type Call} from './ConnectionPages';

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { KnowledgeApi, KnowledgeBranch, KnowledgeDiff, KnowledgeIdentity, KnowledgeMerge, KnowledgeSubmission, KnowledgeVersion } from '../shared/knowledge';
 import { remainingVoteTime } from '../shared/knowledge';
-import { KnowledgeDocumentBody } from './KnowledgeComments';
+import { KnowledgeDocumentBody } from './knowledge/KnowledgeDocumentBody';
 import { KnowledgeReviewBallot, KnowledgeReviewComparison, KnowledgeReviewHeader } from './KnowledgeReviewLayout';
 import { Modal, ModalActions } from './Modal';
 import { TagChip } from './TagCatalog';
@@ -44,6 +44,8 @@ type ReviewDetailProps = {
   onResubmitted: (result: KnowledgeSubmission) => void;
 };
 
+type Approval = {approval_count: number; merged: boolean; pending?: string | null};
+
 export function KnowledgeReviewDetail({
   api, merge, identity, onIssue, revision, now, requestedHead, onChanged, onCollaborate, onOpenCurrent, onReadDocument, onResubmitted, onWithdrawn,
 }: ReviewDetailProps) {
@@ -51,7 +53,7 @@ export function KnowledgeReviewDetail({
   const [readError, setReadError] = useState('');
   const [writeError, setWriteError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [vote, setVote] = useState<{approval_count: number; merged: boolean; pending?: string | null} | null>(null);
+  const [vote, setVote] = useState<Approval | null>(null);
   const outdated = !!requestedHead && requestedHead !== merge.head_id;
   const current = merge.head_id === merge.current_head_id;
   const status = vote ? {
@@ -82,7 +84,7 @@ export function KnowledgeReviewDetail({
     setBusy(true);
     setWriteError('');
     try {
-      const result = await api.write('/merges/approve', {id: merge.id, head_id: merge.head_id});
+      const result = await api.write<Approval>('/merges/approve', {id: merge.id, head_id: merge.head_id});
       setVote(result);
     } catch (error) {
       setWriteError((error as Error).message);
@@ -232,7 +234,7 @@ export function KnowledgeReviewBar({api, actorId, branch, document, merge, now, 
     setBusy(true);
     setError('');
     try {
-      const result = await api.write('/merges/approve', {id: merge.id, head_id: merge.head_id});
+      const result = await api.write<Approval>('/merges/approve', {id: merge.id, head_id: merge.head_id});
       setApproved(true);
       if (result.merged) onMerged();
       else onChanged();

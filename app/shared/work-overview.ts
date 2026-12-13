@@ -81,3 +81,5 @@ export function referencedResources(data:WorkOverviewData):OverviewResource[]{
  return data.resources.filter(r=>stages.has(r.id)).map(r=>({...r,purposes:[...stages.get(r.id)!]}));
 }
 export function overviewResourceDistribution(data:WorkOverviewData){return resourceDistribution(referencedResources(data),data.white_resources);}
+
+export type OverviewSave={entity:'resource'|'resource_delete'|'gap'|'placement'|'white_resource'|'current_need';id:string;expected_version:number;[key:string]:unknown};

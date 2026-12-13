@@ -10,7 +10,8 @@ import { isMemberArchive, archiveDisplayStatus, archivePath } from "../../rules/
 import { taskDeliveryReady, taskRequiresObservation } from "../../rules/task-delivery.ts";
 import { Archives } from "../archives.ts";
 import type { ServiceContext } from './context.ts';
-import { referenceVisibility, visibleReference } from './references.ts';
+import {referenceVisibility} from '../reference-visibility.ts';
+import { visibleReference } from './references.ts';
 import { getTask, taskRoundStartedSql, ownerRoundObservationSql } from './records.ts';
 import { readTaskHistory } from './history.ts';
 import { readReviewRecognition } from './recognition.ts';
@@ -90,7 +91,7 @@ export async function listTasks(context: ServiceContext, input: unknown = {}) {
   })[];
   const archiveIds = [...new Set(tasks.map(task => task.archive_id).filter((id): id is string => !!id))];
   const [labelNames, tagSummaries] = await Promise.all([
-    new WorkTaskLabels(context.env, context.actor, context.source).names(tasks.flatMap(task => JSON.parse(String(task.labels_json ?? '[]')) as string[])),
+    new WorkTaskLabels(context.env, context.actor).names(tasks.flatMap(task => JSON.parse(String(task.labels_json ?? '[]')) as string[])),
     new TagState(context.env, context.actor).summaries(archiveIds)
   ]);
   for (const task of tasks) {
@@ -152,7 +153,7 @@ export async function listTasks(context: ServiceContext, input: unknown = {}) {
   if (a.scope === 'admin') for (const task of tasks) {
     const candidates = await taskCandidates(context, task as unknown as Row);
     task.candidate_count = candidates.length;
-    task.push_stage = pushStage(isPushableTask(context, task as unknown as Row), now());
+    task.push_stage = pushStage(isPushableTask(task as unknown as Row), now());
   }
   return {
     tasks,
@@ -167,7 +168,7 @@ export async function taskCandidates(context: ServiceContext, task: Row) {
     all_work: number | null;
     kinds_json: string | null;
   }>();
-  return pushCandidates(isPushableTask(context, task), rows.results.map(r => ({
+  return pushCandidates(isPushableTask(task), rows.results.map(r => ({
     id: r.id,
     name: r.name,
     frozen: !!r.frozen,
@@ -178,7 +179,7 @@ export async function taskCandidates(context: ServiceContext, task: Row) {
     }
   })));
 }
-export function isPushableTask(context: ServiceContext, task: Row) {
+export function isPushableTask(task: Row) {
   return {
     id: task.id,
     kind: task.kind,
@@ -205,7 +206,7 @@ export async function getTaskDetail(context: ServiceContext, id: string) {
     version: number;
   }>();
   const labelKeys = taskLabelKeys(JSON.parse(task.labels_json ?? '[]') as string[]),
-    labelNames = await new WorkTaskLabels(context.env, context.actor, context.source).names(labelKeys);
+    labelNames = await new WorkTaskLabels(context.env, context.actor).names(labelKeys);
   const safeTask = {
     ...task,
     requires_observation_reference: taskRequiresObservation(task),

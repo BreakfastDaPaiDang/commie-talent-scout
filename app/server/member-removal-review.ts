@@ -10,7 +10,7 @@ import {command, requestId, type Source} from './commands.ts';
 import {Failure, now, uid, type Actor, type Env} from './types.ts';
 import {hasVotingRights, votingMemberSql} from './voting.ts';
 import {WorkTaskLabels} from './work-task-labels.ts';
-import {referenceVisibility} from './work-tasks/references.ts';
+import {referenceVisibility} from './reference-visibility.ts';
 
 export const removalReviewReadInput = z.object({archive_id: z.uuid()}).strict();
 export const removalReviewProposalInput = removalReviewReadInput.extend({
@@ -161,7 +161,7 @@ export class MemberRemovalReview {
       (id,round_id,member_archive_id,account_id,observation_id,content_version,reason,created_at) VALUES(?,?,?,?,?,?,?,?)`,
       id, roundId, voter, this.actor.id, observation_id, content_version, reason, at));
     if (taskId) {
-      const label = '清退复核', labels = new WorkTaskLabels(this.env, this.actor, this.source).prepare([label]);
+      const label = '清退复核', labels = new WorkTaskLabels(this.env, this.actor).prepare([label]);
       const deadline = new Date(Date.parse(at) + 7 * day).toISOString();
       statements.push(...labels.statements, this.stmt(`INSERT INTO work_tasks
         (id,archive_id,kind,labels_json,priority,initiator_kind,title,purpose,delivery,source,status,deadline_at,

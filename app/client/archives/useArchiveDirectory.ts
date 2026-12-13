@@ -9,21 +9,7 @@ export function useArchiveDirectory() {
     let cancelled = false;
     setDirectoryError('');
     void (async () => {
-      let before: string | null = null,
-        all: BoundMember[] = [];
-      do {
-        const r: {
-          members: BoundMember[];
-          next_cursor: string | null;
-        } = await api('/members?' + new URLSearchParams({
-          limit: '100',
-          ...(before ? {
-            before
-          } : {})
-        }));
-        all.push(...r.members);
-        before = r.next_cursor;
-      } while (before && !cancelled);
+      const all = await loadMembers(() => cancelled);
       if (!cancelled) setDirectory(all);
     })().catch(e => {
       if (!cancelled) setDirectoryError('成员筛选暂不可用：' + e.message);
@@ -35,7 +21,25 @@ export function useArchiveDirectory() {
   return {
     directory,
     directoryError,
-    directoryRetry,
     setDirectoryRetry
   };
+}
+
+export async function loadMembers(cancelled: () => boolean) {
+  let before: string | null = null,
+    all: BoundMember[] = [];
+  do {
+    const r: {
+      members: BoundMember[];
+      next_cursor: string | null;
+    } = await api('/members?' + new URLSearchParams({
+      limit: '100',
+      ...(before ? {
+        before
+      } : {})
+    }));
+    all.push(...r.members);
+    before = r.next_cursor;
+  } while (before && !cancelled());
+  return all;
 }

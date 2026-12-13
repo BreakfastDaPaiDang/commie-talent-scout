@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {Catalog} from './catalog.ts';
-import {KnowledgeError,hash,uid} from './types.ts';
+import {KnowledgeError,uid} from './types.ts';
 
 export const filePrepare=z.object({request_id:z.uuid(),id:z.uuid(),name:z.string().trim().min(1).max(180),mime:z.enum(['application/pdf','text/plain','text/markdown','image/png','image/jpeg','image/webp','image/gif','application/vnd.openxmlformats-officedocument.wordprocessingml.document']),bytes:z.number().int().positive().max(10485760),sha256:z.string().regex(/^[a-f0-9]{64}$/),entry_id:z.uuid().nullable().default(null)}).strict();
 export class CatalogFiles{

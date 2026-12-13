@@ -1,3 +1,4 @@
+import type {McpServer} from '@modelcontextprotocol/server';
 import {z} from 'zod';
 import {MemberRemovalReview, removalReviewProposalInput, removalReviewReadInput} from './member-removal-review.ts';
 import {registerJournalFields} from './mcp-journal.ts';
@@ -23,7 +24,7 @@ export const removalReviewDetailsOutput = z.object({
     created_at: z.string(), evidence: evidence.nullable()
   }))
 });
-export function registerRemovalReviewTools(server: any, env: Env, actor: Actor, reply: McpReply) {
+export function registerRemovalReviewTools(server: McpServer, env: Env, actor: Actor, reply: McpReply) {
   const service = new MemberRemovalReview(env, actor, 'mcp');
   const annotations = {readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false};
   server.registerTool('get_member_removal_review', {

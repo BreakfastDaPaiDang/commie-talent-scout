@@ -1,11 +1,11 @@
 import {z} from 'zod';
-import {command,requestId,type Source} from './commands.ts';
+import {command,requestId} from './commands.ts';
 import {taskLabelKey,taskLabelKeys,taskLabelDisplay} from '../rules/task-labels.ts';
 import {now,type Actor,type Env} from './types.ts';
 export const taskLabelSearchInput=z.object({query:z.string().trim().max(80).default(''),offset:z.coerce.number().int().min(0).default(0),limit:z.coerce.number().int().min(1).max(100).default(30)});
 export const taskLabelCreateInput=z.object({name:z.string().trim().min(1).max(80),request_id:requestId}).strict();
 export class WorkTaskLabels{
- constructor(private env:Env,private actor:Actor,private source:Source){}
+ constructor(private env:Env,private actor:Actor){}
  async list(input:unknown={}){
   const a=taskLabelSearchInput.parse(input);
   const rows=await this.env.DB.prepare(`WITH counts AS (

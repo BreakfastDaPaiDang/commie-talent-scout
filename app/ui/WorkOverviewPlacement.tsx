@@ -1,6 +1,6 @@
 import React,{useRef,useState} from 'react';
 import type {ExperienceSegment,OverviewResource} from '../shared/work-overview';
-import type {OverviewSave} from './WorkOverview';
+import type {OverviewSave} from '../shared/work-overview';
 
 export function WorkOverviewPlacement({archiveId,segment,resources,save,cancel,onBusy}:{archiveId:string;segment:ExperienceSegment;resources:OverviewResource[];save:(input:OverviewSave)=>Promise<unknown>;cancel:()=>void;onBusy:(value:boolean)=>void}){
  const original=useRef(segment.placements[0]),id=useRef(original.current?.id??crypto.randomUUID());

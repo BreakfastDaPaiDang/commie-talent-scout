@@ -158,7 +158,6 @@ export function useArchiveNavigation({
     expanded,
     setExpanded,
     focus,
-    setFocus,
     choose,
     openTaskArchive
   };

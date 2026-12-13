@@ -12,7 +12,6 @@ export function statisticsQueryFromSearch(search:string):StatisticsQuery|undefin
  return {from,to,group:(['user','tag','type'].includes(params.get('group')??'')?params.get('group'):'user') as StatisticsQuery['group'],interval:(['day','week','month'].includes(params.get('interval')??'')?params.get('interval'):'day') as StatisticsQuery['interval'],archive_type:(['all','person','org'].includes(params.get('archive_type')??'')?params.get('archive_type'):'all') as StatisticsQuery['archive_type'],search:(params.get('search')??'').slice(0,100)};
 }
 
-export type WeeklyReportFormat='pdf'|'json';
 /** Self-describing, versioned interchange format. IDs retain source relationships. */
 export function weeklyReportDocument(data:WeeklyReportData){
  const {overview,statistics}=data;

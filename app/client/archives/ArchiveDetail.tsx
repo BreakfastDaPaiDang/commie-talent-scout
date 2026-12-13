@@ -7,7 +7,7 @@ import { ArchiveLifecycleNotice } from "../../ui/ArchiveLifecycle";
 import { DetailFrame, EntityHeader } from "../../ui/Workspace";
 import { Icon } from "../../ui/icons";
 import { ArchiveRead, ArchiveReadingScope } from "../Reading";
-import type { ArchiveReadDelivery } from "../../server/archive-reading";
+import type { ArchiveReadDelivery } from "../../shared/reading";
 import { isMemberArchive, archiveDisplayStatus, archivePath } from "../../rules/archive-states";
 import type { ObservationFocus } from "../ObservationSection";
 import { avatarUrl } from "../AvatarEditor";
@@ -109,7 +109,7 @@ export function ArchiveDetail({
       setCopy('复制未完成，请选择联系方式文字复制');
     }
   }
-  return <DetailFrame sharePath={archive && !archive.deleted ? archivePath(archive) + '?archive=' + encodeURIComponent(archive.id) : undefined} label={archive && isMemberArchive(archive) ? '社员档案' : (archive?.type ?? type) === 'org' ? '组织档案' : '人物档案'} code={id.slice(0, 6).toUpperCase()} expanded={expanded} onExpand={onExpand} onClose={onBack} onNextUnread={onNextUnread} scrollRef={scroll} onScroll={e => {
+  return <DetailFrame sharePath={archive && !archive.deleted ? archivePath(archive) + '?archive=' + encodeURIComponent(archive.id) : undefined} label={archive && isMemberArchive(archive) ? '社员档案' : (archive?.type ?? type) === 'org' ? '组织档案' : '人物档案'} expanded={expanded} onExpand={onExpand} onClose={onBack} onNextUnread={onNextUnread} scrollRef={scroll} onScroll={e => {
     try {
       localStorage.setItem(positionKey, String(e.currentTarget.scrollTop));
     } catch {}

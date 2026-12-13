@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {catalogSchemas} from './catalog.ts';
+import {catalogSchemas} from './catalog-schemas.ts';
 import {filePrepare} from './catalog-files.ts';
 const empty=z.object({}).strict(),id=z.object({id:z.uuid()}).strict();
 export const catalogGuide=[
@@ -11,7 +11,7 @@ export const catalogGuide=[
  '所有写入使用 UUID request_id。结果不明先 catalog_request 核实，重试保持原编号与原参数。糖果 access_key 只在新生成时返回，不进入历史回执；结果不明时先核实接收安排，再由用户明确要求重发入口。不得把访问秘密写进业务正文、issue 或普通日志。',
  '文件先 catalog_prepare_file，再将原始字节 PUT 到返回的 upload_url；完成后将附件编号放入发布内容或修订建议。文件访问遵循记录权限。',
 ];
-type Definition={name:string;description:string;schema:z.ZodType;write:boolean;path:(args:any)=>string};
+type Definition={name:string;description:string;schema:z.ZodType;write:boolean;path:(args:Record<string,unknown>)=>string};
 const query=(path:string,args:Record<string,unknown>)=>path+'?'+new URLSearchParams(Object.entries(args).filter(([,v])=>v!==undefined).map(([k,v])=>[k,String(v)]));
 export const catalogTools:Definition[]=[
  {name:'catalog_whoami',description:'核对生产资源库的当前身份与是否可以维护。',schema:empty,write:false,path:()=>'/identity'},

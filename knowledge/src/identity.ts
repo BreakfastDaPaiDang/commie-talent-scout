@@ -9,7 +9,6 @@ export function identityHeaders(request:Request,allowCookie=false){
  return headers;
 }
 export async function authenticate(request:Request,env:Env,allowCookie=false):Promise<Identity>{
- const bearer=request.headers.get('Authorization');
  const headers=identityHeaders(request,allowCookie);
  if(!headers.has('Authorization')&&!headers.has('Cookie'))throw new KnowledgeError(401,'UNAUTHENTICATED','请使用本人的康米巨星账号或个人连接');
  const origin=new URL(env.IDENTITY_ORIGIN);

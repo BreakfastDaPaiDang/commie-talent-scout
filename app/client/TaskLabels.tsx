@@ -1,4 +1,3 @@
-import React from 'react';
 import {TaskLabelPicker,type TaskLabelPage,type TaskLabelOption} from '../ui/TaskLabelPicker';
 import {api} from './api';
 import {taskLabelNames} from '../rules/task-policy';

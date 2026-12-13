@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-import React,{act} from 'react';
+import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 
 for(const [kind,result,label] of [['audit','audit_passed','审核通过'],['onboarding','onboarding_completed','对接完成']] as const)test(`${kind}: delivery requires an explicit conclusion and sends the selected observation`,async()=>{

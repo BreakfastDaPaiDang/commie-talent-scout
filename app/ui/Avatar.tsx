@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import  { useState } from "react";
 
 // Small, original vector characters distilled from the avatar exploration sheet.
 // The observer and clubhouse remain distinct even at 32 px; no initials.

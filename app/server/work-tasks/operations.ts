@@ -75,7 +75,7 @@ export async function createTask(context: ServiceContext, input: unknown) {
         statements: []
       };
     }
-    const labelPlan = new WorkTaskLabels(context.env, context.actor, context.source).prepare(a.labels.length ? a.labels : [a.kind]);
+    const labelPlan = new WorkTaskLabels(context.env, context.actor).prepare(a.labels.length ? a.labels : [a.kind]);
     const id = uid(),
       at = now(),
       labels = labelPlan.keys,
@@ -128,7 +128,7 @@ export async function claimTask(context: ServiceContext, input: unknown) {
       }
     }, async () => {
       const task = await getTask(context, a.id, a.expected_version);
-      assertOpenTask(context, task);
+      assertOpenTask(task);
       if (task.owner_id) throw new Failure(409, 'TASK_ALREADY_CLAIMED', '任务已经有人领取');
       const key = uid(),
         at = now(),
@@ -187,7 +187,7 @@ export async function releaseTask(context: ServiceContext, input: unknown) {
     }
   }, async () => {
     const task = await getTask(context, a.id, a.expected_version);
-    assertOpenTask(context, task);
+    assertOpenTask(task);
     if (task.owner_id !== context.actor.id) throw new Failure(403, 'TASK_OWNER_REQUIRED', '只有当前负责人可以主动交还任务');
     if (a.deadline_at <= now()) throw new Failure(400, 'DEADLINE_REQUIRED', '重新等待接取必须有未来期限');
     const key = uid(),
@@ -226,7 +226,7 @@ export async function cancelTask(context: ServiceContext, input: unknown) {
     }
   }, async () => {
     const task = await getTask(context, a.id, a.expected_version);
-    assertOpenTask(context, task);
+    assertOpenTask(task);
     const creatorMayCancel = task.created_by === context.actor.id && !task.owner_id,
       ownerMayCancel = task.owner_id === context.actor.id;
     if (context.actor.role !== 'admin' && !creatorMayCancel && !ownerMayCancel) throw new Failure(403, 'TASK_CANCEL_FORBIDDEN', '只有当前负责人、未接取任务的创建者或管理员可以取消任务');
@@ -275,7 +275,7 @@ export async function editTask(context: ServiceContext, input: unknown) {
     requireAdmin: admin
   }, async () => {
     const task = await getTask(context, a.id, a.expected_version);
-    assertOpenTask(context, task);
+    assertOpenTask(task);
     if (context.actor.role !== 'admin' && task.created_by !== context.actor.id && task.owner_id !== context.actor.id) throw new Failure(403, 'TASK_EDIT_FORBIDDEN', '只有创建者或当前负责人可以维护任务内容');
     if (a.deadline_at !== undefined && Date.parse(a.deadline_at) <= Date.now()) throw new Failure(400, 'DEADLINE_REQUIRED', '截止时间必须仍在未来');
     const linking = a.archive_id !== undefined && a.archive_id !== task.archive_id;
@@ -298,7 +298,7 @@ export async function editTask(context: ServiceContext, input: unknown) {
     const labelPlan = a.labels === undefined ? {
       keys: JSON.parse(task.labels_json || '[]') as string[],
       statements: []
-    } : new WorkTaskLabels(context.env, context.actor, context.source).prepare(a.labels);
+    } : new WorkTaskLabels(context.env, context.actor).prepare(a.labels);
     const labelKeys = labelPlan.keys,
       nextPriority = a.priority ?? task.priority,
       key = uid(),
@@ -362,7 +362,7 @@ export async function extendTask(context: ServiceContext, input: unknown) {
     }
   }, async () => {
     const task = await getTask(context, a.id, a.expected_version);
-    assertOpenTask(context, task);
+    assertOpenTask(task);
     if (task.owner_id !== context.actor.id) throw new Failure(403, 'TASK_OWNER_REQUIRED', '只有当前负责人可以延期任务');
     if (Date.parse(a.deadline_at) <= Date.now() || Date.parse(a.deadline_at) <= Date.parse(task.deadline_at)) throw new Failure(400, 'DEADLINE_REQUIRED', '新的截止时间必须晚于原期限并且仍在未来');
     const key = uid(),
@@ -470,7 +470,7 @@ export async function assignTask(context: ServiceContext, input: unknown) {
     requireAdmin: true
   }, async () => {
     const task = await getTask(context, a.id, a.expected_version);
-    assertOpenTask(context, task);
+    assertOpenTask(task);
     const member = await context.stmt("SELECT id,frozen FROM members WHERE id=?", a.member_id).first<{
       id: string;
       frozen: number;

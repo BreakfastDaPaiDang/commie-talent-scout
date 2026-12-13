@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import type {KnowledgeApi,KnowledgeCategory,KnowledgeIdentity,KnowledgeVersion} from '../shared/knowledge';
-import {KnowledgeDocumentBody} from './KnowledgeComments';
+import {KnowledgeDocumentBody} from './knowledge/KnowledgeDocumentBody';
 import {Modal,ModalActions} from './Modal';
 import {Icon} from './icons';
 import {TagCatalog,TagDefinitionFields} from './TagCatalog';
@@ -48,7 +48,7 @@ export function KnowledgeCategoryEditor({api,branchId,category,initialName='',st
     setError('');
     try {
       if(!category&&items.some(c=>normalize(c.name)===normalize(name))) throw new Error('已有同名标签，请选择已有词条。');
-      const result=await api.write('/categories',{
+      const result=await api.write<{id:string;version:number;proposal_id?:string}>('/categories',{
         branch_id:branchId,...(category?{id:category.id,expected_version:category.version}:{}),name,definition,
       });
       // For a rename, the effective version stays visible until the ballot passes.

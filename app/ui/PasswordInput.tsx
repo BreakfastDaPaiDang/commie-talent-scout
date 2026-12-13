@@ -1,4 +1,4 @@
-import React,{useState,type InputHTMLAttributes} from 'react';
+import {useState,type InputHTMLAttributes} from 'react';
 import './password-input.css';
 
 export function PasswordInput(props:Omit<InputHTMLAttributes<HTMLInputElement>,'type'>){

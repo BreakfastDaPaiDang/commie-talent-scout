@@ -1,7 +1,7 @@
 import React,{createContext,useContext,useEffect,useRef,useState,type RefObject} from 'react';
 import {api,ApiError} from './api';
-import type {ArchiveReadDelivery,ArchiveReadConfirmation} from '../server/archive-reading';
-import type {ReadDelivery} from '../server/reading';
+import type {ArchiveReadDelivery,ArchiveReadConfirmation} from '../shared/reading';
+import type {ReadDelivery} from '../shared/reading';
 
 export const ArchiveReadingScope=createContext(false);
 export function ArchiveRead({delivery,container}:{delivery:ArchiveReadDelivery;container:RefObject<HTMLElement|null>}){

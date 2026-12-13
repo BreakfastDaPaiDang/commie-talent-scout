@@ -1,4 +1,3 @@
-import React from 'react';
 import {personnelDeliveryKind,taskCompletionOptions,taskCompletionEffect} from '../rules/task-delivery';
 import {removalReviewRule} from '../shared/member-removal-review';
 

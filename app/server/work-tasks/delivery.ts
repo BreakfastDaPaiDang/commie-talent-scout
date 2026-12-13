@@ -27,7 +27,7 @@ export async function completeTask(context: ServiceContext, input: unknown) {
     }
   }, async () => {
     const task = await getTask(context, a.id, a.expected_version);
-    assertOpenTask(context, task);
+    assertOpenTask(task);
     if (task.owner_id !== context.actor.id) throw new Failure(403, 'TASK_OWNER_REQUIRED', '只有当前负责人可以提交完成结果');
     if (task.automation_rule === removalReviewRule && a.result_kind !== removalReviewResult)
       throw new Failure(400, 'COMMITTEE_DECISION_REQUIRED', '请在执委会作出裁决后登记结果再交付；等待裁决期间可在任务中记录进展');

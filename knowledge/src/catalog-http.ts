@@ -1,6 +1,6 @@
 import {Hono} from 'hono';
 import {z} from 'zod';
-import {Catalog,type CatalogActor} from './catalog.ts';
+import {Catalog} from './catalog.ts';
 import {catalogIdentity,catalogMembers,giftCookie,giftIdentity} from './catalog-auth.ts';
 import {CatalogFiles} from './catalog-files.ts';
 import {KnowledgeError,type Env} from './types.ts';

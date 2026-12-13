@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {command,requestId,type Source} from './commands.ts';
 import {Tags,tagCreateInput,categoryCreateInput,nameKey,type TagDefinition} from './tags.ts';
 import {TagState,bindingJson,evidenceVisibilitySql,type TagBinding} from './tag-state.ts';
-import {Failure,now,uid,type Actor,type Env} from './types.ts';
+import {Failure,now,type Actor,type Env} from './types.ts';
 import {TagPreviews,type TagExpectation} from './tag-previews.ts';
 import {assertAdmin} from './credentials.ts';
 

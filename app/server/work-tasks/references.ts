@@ -1,12 +1,7 @@
-import { Failure, type Actor } from "../types.ts";
+import {referenceVisibility} from '../reference-visibility.ts';
+import { Failure } from "../types.ts";
 import type { ServiceContext } from './context.ts';
 import { type Row } from './model.ts';
-export function referenceVisibility(actor: Actor) {
-  return {
-    sql: "(ar.deleted=0 OR ?='admin') AND (o.deleted=0 OR o.author_id=? OR ?='admin')",
-    args: [actor.role, actor.id, actor.role]
-  };
-}
 export function referenceGuard(context: ServiceContext, key: string, task: Row, references: ReadonlyArray<{
   observation_id: string;
   content_version: number;

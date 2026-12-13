@@ -1,10 +1,11 @@
+import {loadMembers} from './archives/useArchiveDirectory';
 import {notifyMembershipJoined} from './MembershipNotice';
 import {StateChoices} from '../ui/ArchiveFields';
 import {ModalActions} from './Modal';
 import {MemberPicker as DirectoryPicker} from '../ui/MemberPicker';
 import {Avatar} from './Avatar';
 import {avatarUrl} from './AvatarEditor';
-import React,{useEffect,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useState,type FormEvent} from 'react';
 import {api} from './api';
 import {PageError} from './ConnectionPages';
 import type {Archive,BoundMember} from '../shared/archives';
@@ -14,7 +15,7 @@ import {statesFor,isClosedState,isWorkState,memberLabel,isMemberArchive,memberBa
 
 export function MemberPicker({value,onChange,label,multiple=true}:{value:BoundMember[];onChange:(items:BoundMember[])=>void;label:string;multiple?:boolean}){
  const[items,setItems]=useState<BoundMember[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true),[retry,setRetry]=useState(0);
- useEffect(()=>{let cancelled=false;setLoading(true);setError('');void(async()=>{let before:string|null=null,all:BoundMember[]=[];do{const r:{members:BoundMember[];next_cursor:string|null}=await api('/members?'+new URLSearchParams({limit:'100',...(before?{before}:{})}));all.push(...r.members);before=r.next_cursor;}while(before&&!cancelled);if(!cancelled)setItems(all);})().catch(e=>{if(!cancelled)setError(e.message);}).finally(()=>{if(!cancelled)setLoading(false);});return()=>{cancelled=true;};},[retry]);
+ useEffect(()=>{let cancelled=false;setLoading(true);setError('');void(async()=>{const all=await loadMembers(()=>cancelled);if(!cancelled)setItems(all);})().catch(e=>{if(!cancelled)setError(e.message);}).finally(()=>{if(!cancelled)setLoading(false);});return()=>{cancelled=true;};},[retry]);
  const available=[...items,...value.filter(m=>!items.some(other=>other.id===m.id))];
  return <div className="form-field"><label>{label}</label><DirectoryPicker multiple={multiple} label={label} members={available} value={value.map(m=>m.id)} onChange={ids=>onChange(ids.map(id=>available.find(m=>m.id===id)!))} disabled={loading||!!error} renderAvatar={m=><Avatar name={m.name} src={avatarUrl('member',m.id,0)} size="tiny"/>}/>{loading&&<p role="status">正在读取成员…</p>}<PageError error={error} retry={()=>setRetry(n=>n+1)}/></div>;
 }

@@ -2,7 +2,7 @@ import {Hono} from 'hono';
 import {z} from 'zod';
 import {catalogIdentity} from './catalog-auth.ts';
 import {KnowledgeWorkspace} from './workspace.ts';
-import {key} from './workspace/inputs.ts';
+import {key} from './workspace-schemas.ts';
 import type {Env} from './types.ts';
 
 export const workspaceApp=new Hono<{Bindings:Env;Variables:{workspace:KnowledgeWorkspace}}>();

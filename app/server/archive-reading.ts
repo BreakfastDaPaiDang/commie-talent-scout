@@ -1,10 +1,9 @@
+import type {ArchiveReadDelivery, ArchiveReadConfirmation} from '../shared/reading.ts';
 import {z} from 'zod';
 import {unreadPredicate} from './reading.ts';
 import {authGuard} from './credentials.ts';
 import {Failure,now,uid,type Actor,type Env} from './types.ts';
 
-export type ArchiveReadDelivery={ticket:string;archive_id:string;through_seq:number};
-export type ArchiveReadConfirmation={member_id:string;archive_id:string;through_seq:number;confirmed:true;unread_event_ids:string[]};
 const input=z.object({ticket:z.uuid()}).strict();
 
 // Opening the webpage confirms an archive snapshot; reading individual MCP content

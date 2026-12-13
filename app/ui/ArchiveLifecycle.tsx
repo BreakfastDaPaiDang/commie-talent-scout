@@ -1,4 +1,3 @@
-import React from 'react';
 import {Icon} from './icons';
 
 export function ArchiveLifecycleNotice({deleted,closed,onRestore,onReopen,onDelete}:{deleted:boolean;closed:boolean;onRestore?:()=>void;onReopen?:()=>void;onDelete?:()=>void}){

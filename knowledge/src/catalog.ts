@@ -1,26 +1,10 @@
 import {z} from 'zod';
 import {KnowledgeError,canonical,hash,now,uid,type Env,type Identity} from './types.ts';
 import {resourcePurposes} from '../../app/shared/resources.ts';
-import type {CatalogContent,CatalogEntry,CatalogGroup,CatalogIssue,CatalogGrant,CatalogPerson} from '../../app/shared/catalog.ts';
+import type {CatalogEntry,CatalogGroup,CatalogIssue,CatalogGrant,CatalogPerson} from '../../app/shared/catalog.ts';
 
 export type CatalogActor=Identity|{kind:'guest';id:string;name:string;eligible:false};
-const uuid=z.uuid(),text=(max:number)=>z.string().trim().max(max),request={request_id:uuid};
-export const contentSchema=z.object({
- name:text(120).min(1),kind:text(60).default(''),purposes:z.array(text(80).min(1)).max(30).default([]),capacity:z.number().int().min(0).max(100000).nullable().default(null),
- active:z.boolean().default(true),deleted:z.boolean().default(false),note:text(20000).default(''),group_id:uuid.nullable().default(null),owner_id:uuid.nullable().default(null),collaborator_ids:z.array(uuid).max(30).default([]),
- provider:text(1000).default(''),conditions:text(4000).default(''),contact:text(2000).default(''),requirements:text(5000).default(''),time_commitment:text(1000).default(''),support:text(4000).default(''),headcount:z.number().int().min(0).max(100000).nullable().default(null),attachment_ids:z.array(uuid).max(30).default([]),source:text(2000).default('')
-}).strict();
-export const groupSchema=z.object({name:text(120).min(1),description:text(3000).default(''),maintainer_ids:z.array(uuid).min(1).max(30)}).strict();
-export const catalogSchemas={
- list:z.object({search:text(100).default(''),kind:z.enum(['all','resource','position']).default('all'),offset:z.coerce.number().int().min(0).default(0),limit:z.coerce.number().int().min(1).max(100).default(50),include_deleted:z.union([z.boolean(),z.enum(['true','false'])]).default(false)}),
- publish:z.object({...request,id:uuid,record_kind:z.enum(['resource','position']),content:contentSchema}).strict(),
- group:z.object({...request,id:uuid,content:groupSchema}).strict(),
- issue:z.object({...request,id:uuid,target_type:z.enum(['entry','group']),target_id:uuid,base_version:z.number().int().positive(),title:text(200).min(1),body:text(15000).min(1),proposal:z.union([contentSchema,groupSchema]).nullable().default(null)}).strict(),
- comment:z.object({...request,issue_id:uuid,body:text(10000).min(1)}).strict(),
- resolve:z.object({...request,issue_id:uuid,expected_version:z.number().int().positive(),action:z.enum(['merge','close']),result:text(5000).min(1)}).strict(),
- grant:z.object({...request,id:uuid,entry_id:uuid,recipient_name:text(120).min(1),recipient_archive_id:uuid.nullable().default(null),receiver_id:uuid,note:text(3000).default('')}).strict(),
- grantAction:z.object({...request,id:uuid,expected_version:z.number().int().positive(),action:z.enum(['receive','revoke','rotate']),result:text(3000).min(1)}).strict(),
-};
+import {contentSchema, groupSchema, catalogSchemas} from './catalog-schemas.ts';
 type Row=Record<string,unknown>;
 const entry=(r:Row):CatalogEntry=>({...JSON.parse(String(r.content_json)),id:String(r.id),version:Number(r.version),record_kind:r.record_kind,published_at:r.published_at,updated_at:r.updated_at});
 const group=(r:Row):CatalogGroup=>({...JSON.parse(String(r.content_json)),id:String(r.id),version:Number(r.version),updated_at:r.updated_at});
@@ -77,7 +61,7 @@ export class Catalog{
  }
  async groups(){await this.readable();const rows=await this.stmt('SELECT * FROM catalog_groups ORDER BY name,id LIMIT 1001').all<Row>();if(rows.results.length>1000)throw new KnowledgeError(409,'GROUP_LIMIT','组目录过大');return {groups:rows.results.map(group)};}
  async get(id:string){
-  await this.readable();const row=await this.rawEntry(uuid.parse(id)),data=entry(row);if(this.guest&&data.deleted)throw new KnowledgeError(404,'NOT_FOUND','记录不存在');
+  await this.readable();const row=await this.rawEntry(z.uuid().parse(id)),data=entry(row);if(this.guest&&data.deleted)throw new KnowledgeError(404,'NOT_FOUND','记录不存在');
   const files=data.attachment_ids.length?(await this.stmt("SELECT id,name,mime,bytes,state,entry_id FROM catalog_files WHERE id IN (SELECT value FROM json_each(?)) AND state='ready'",JSON.stringify(data.attachment_ids)).all()).results:[];
   if(this.guest)return {entry:data,files,can_manage:false,versions:[],issues:[]};
   const versions=(await this.stmt("SELECT version,content_json,actor_name,issue_id,created_at FROM catalog_versions WHERE target_type='entry' AND target_id=? ORDER BY version DESC LIMIT 100",id).all<Row>()).results.map(({content_json,...v})=>({...v,content:JSON.parse(String(content_json))}));
@@ -100,8 +84,8 @@ export class Catalog{
   const at=this.clock(),[check,clean]=this.guard(a.target_type==='entry'?'catalog_entries':'catalog_groups',a.target_id,a.base_version);
   return {statements:[check,this.stmt('INSERT INTO catalog_issues(id,target_type,target_id,base_version,title,body,proposal_json,author_id,author_name,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',a.id,a.target_type,a.target_id,a.base_version,a.title,a.body,proposed?JSON.stringify(proposed):null,this.actor.id,this.actor.name,at,at),clean],result:{id:a.id,version:1,state:'open'}};
  });}
- async issues(input:unknown={}){this.member();const q=z.object({state:z.enum(['all','open','merged','closed']).default('open'),offset:z.coerce.number().int().min(0).default(0),target_id:uuid.optional()}).parse(input);const rows=await this.stmt("SELECT * FROM catalog_issues WHERE (?='all' OR state=?) AND (? IS NULL OR target_id=?) ORDER BY created_at DESC,id LIMIT 51 OFFSET ?",q.state,q.state,q.target_id??null,q.target_id??null,q.offset).all<Row>();return {issues:rows.results.slice(0,50).map(issue),next_offset:rows.results.length>50?q.offset+50:null};}
- async issueDetail(id:string){this.member();const row=await this.stmt('SELECT * FROM catalog_issues WHERE id=?',uuid.parse(id)).first<Row>();if(!row)throw new KnowledgeError(404,'NOT_FOUND','issue 不存在');const target=await this.rawTarget(row.target_type as 'entry'|'group',String(row.target_id));return {issue:issue(row),target:row.target_type==='entry'?entry(target):group(target),can_manage:await this.manages(row.target_type as 'entry'|'group',target),comments:(await this.stmt('SELECT * FROM catalog_comments WHERE issue_id=? ORDER BY created_at,id LIMIT 500',id).all()).results};}
+ async issues(input:unknown={}){this.member();const q=z.object({state:z.enum(['all','open','merged','closed']).default('open'),offset:z.coerce.number().int().min(0).default(0),target_id:z.uuid().optional()}).parse(input);const rows=await this.stmt("SELECT * FROM catalog_issues WHERE (?='all' OR state=?) AND (? IS NULL OR target_id=?) ORDER BY created_at DESC,id LIMIT 51 OFFSET ?",q.state,q.state,q.target_id??null,q.target_id??null,q.offset).all<Row>();return {issues:rows.results.slice(0,50).map(issue),next_offset:rows.results.length>50?q.offset+50:null};}
+ async issueDetail(id:string){this.member();const row=await this.stmt('SELECT * FROM catalog_issues WHERE id=?',z.uuid().parse(id)).first<Row>();if(!row)throw new KnowledgeError(404,'NOT_FOUND','issue 不存在');const target=await this.rawTarget(row.target_type as 'entry'|'group',String(row.target_id));return {issue:issue(row),target:row.target_type==='entry'?entry(target):group(target),can_manage:await this.manages(row.target_type as 'entry'|'group',target),comments:(await this.stmt('SELECT * FROM catalog_comments WHERE issue_id=? ORDER BY created_at,id LIMIT 500',id).all()).results};}
  async comment(input:unknown){const a=catalogSchemas.comment.parse(input);return this.mutate('issue.comment',a,async()=>{if(!await this.stmt('SELECT id FROM catalog_issues WHERE id=?',a.issue_id).first())throw new KnowledgeError(404,'NOT_FOUND','issue 不存在');const id=uid();return {statements:[this.stmt('INSERT INTO catalog_comments VALUES(?,?,?,?,?,?)',id,a.issue_id,this.actor.id,this.actor.name,a.body,this.clock())],result:{id}};});}
  async resolve(input:unknown){const a=catalogSchemas.resolve.parse(input);return this.mutate('issue.resolve',a,async()=>{
   const detail=await this.issueDetail(a.issue_id),i=detail.issue;if(!detail.can_manage)throw new KnowledgeError(403,'MAINTAINER_REQUIRED','由记录维护者处理此 issue');if(i.state!=='open'||i.version!==a.expected_version)throw new KnowledgeError(409,'ISSUE_CHANGED','issue 已处理或发生变化');

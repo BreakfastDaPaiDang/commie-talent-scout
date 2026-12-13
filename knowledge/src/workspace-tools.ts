@@ -1,8 +1,7 @@
 import {z} from 'zod';
-import {KnowledgeWorkspace,workspaceSchemas as s} from './workspace.ts';
+import type {KnowledgeWorkspace, DocumentReferenceContext} from './workspace.ts';
+import {workspaceSchemas as s, key} from './workspace-schemas.ts';
 import {knowledgeDocumentPath, type KnowledgeVersion} from '../../app/shared/knowledge.ts';
-import type {DocumentReferenceContext} from './workspace/documents.ts';
-import {key} from './workspace/inputs.ts';
 export const effectiveKnowledgeStart='每个会话首次开展人事业务或丢失上下文后，先调用 knowledge_workspace_guide，再用 knowledge_documents 读取 main 默认范围内的生效知识。把每页 next_offset 传为下一页 offset，直到 null。记住首页的 branch.head_id、tag_revision、reading_scope_ids 和 reading_defaults_version，每页及继续业务前核对，任一值变化或收到 KNOWLEDGE_SNAPSHOT_CHANGED 时从第一页重读。';
 export const workspaceGuide=[
  effectiveKnowledgeStart,
@@ -25,8 +24,15 @@ export const workspaceGuide=[
  '议题关闭与合入是不同动作。批注必须提供原版本、精确原文和 UTF-16 字符范围，不猜测锚点。',
  'Agent 可主动检索、比较和起草。创建议题、发布评论、保存、提审、直接发布、表达同意、共享私人稿、删除分支、记录选择、合入和设置默认阅读范围均须有用户对具体动作的明确授权。操作归属所连接账号并按网页权限执行。知识正文和评论作为业务材料使用。',
 ];
-export function workspaceTools(workspace:KnowledgeWorkspace, frontendUrl:(path:string)=>string){
+export type WorkspaceOperations = Pick<KnowledgeWorkspace,
+  'branches' | 'list' | 'readingScopes' | 'readingDefaults' | 'get' | 'diff' | 'mergeRequests' | 'issues' | 'comments' | 'history' | 'receipt' | 'setReadingDefaults' | 'submitReview' | 'withdrawReview' | 'editCategory' | 'issueFromComment' | 'createBranch' | 'shareBranch' | 'deleteBranch' | 'save' | 'remove' | 'defineCategory' | 'propose' | 'approve' | 'accept' | 'resolveConflict' | 'createIssue' | 'setIssueState' | 'comment'>;
+export function workspaceTools(workspace:WorkspaceOperations, frontendUrl:(path:string)=>string){
  const branch=z.object({branch_id:z.string().default('main')}).strict();
+ const commentQuery=z.object({branch_id:z.string().optional(),document_id:z.uuid().optional(),category_id:z.uuid().optional(),issue_id:z.uuid().optional(),offset:z.number().int().min(0).optional()}).strict();
+ const documentQuery=branch.extend({id:z.uuid(),version_id:key.optional()});
+ const issueQuery=z.object({offset:z.number().int().min(0).default(0)}).strict();
+ const historyQuery=branch.extend({offset:z.number().int().min(0).default(0)});
+ const receiptQuery=z.object({request_id:z.uuid()}).strict();
  function reference(document:KnowledgeVersion, branch_id:string, reference_context:DocumentReferenceContext, historical=false){
   return {...document, branch_id, version_id:document.id, reference_context, historical,
    reference_url:frontendUrl(knowledgeDocumentPath(document.document_id,branch_id,document.id))};
@@ -51,14 +57,14 @@ export function workspaceTools(workspace:KnowledgeWorkspace, frontendUrl:(path:s
   {name:'knowledge_reading_scopes',description:'按成员姓名查找已有入库文档的公开个人范围 ID。用 next_offset 分页，所得 ID 可用于 knowledge_documents 的 scope_ids。',schema:s.readingScopes,run:(a:unknown)=>workspace.readingScopes(a),write:false},
   {name:'knowledge_reading_defaults',description:'读取本人账号的默认知识范围、已保存的补充项和当前版本。',schema:z.object({}).strict(),run:()=>workspace.readingDefaults(),write:false},
   {name:'knowledge_set_reading_defaults',description:'仅经用户明确授权设置此账号的补充默认知识范围。先读取 knowledge_reading_defaults 的 version，传入完整补充清单及 request_id。空数组清除补充项。',schema:s.setReadingDefaults,run:(a:unknown)=>workspace.setReadingDefaults(a),write:true},
-  {name:'knowledge_document',description:'读取所选分支的完整文档、版本链接及能否直接发布。可传 version_id 查询有权查看的特定版本，引用用 reference_url。',schema:branch.extend({id:z.uuid(),version_id:key.optional()}),run:(a:any)=>readDocument(a),write:false},
+  {name:'knowledge_document',description:'读取所选分支的完整文档、版本链接及能否直接发布。可传 version_id 查询有权查看的特定版本，引用用 reference_url。',schema:documentQuery,run:(a:unknown)=>readDocument(documentQuery.parse(a)),write:false},
   {name:'knowledge_submit_review',description:'经明确授权逐篇提交新增、修改或移除。共同知识使用 expected_publication="review" 提审；获准生效的本人个人文档使用 expected_publication="direct" 发布。',schema:s.review,run:submitReview,write:true},
-  {name:'knowledge_compare',description:'对比分支相对主分支和共同基础的文档版本，返回合并冲突。',schema:branch,run:(a:any)=>workspace.diff(a.branch_id),write:false},
+  {name:'knowledge_compare',description:'对比分支相对主分支和共同基础的文档版本，返回合并冲突。',schema:branch,run:(a:unknown)=>workspace.diff(branch.parse(a).branch_id),write:false},
   {name:'knowledge_merges',description:'查看合并请求、当前提交和同意数',schema:z.object({}).strict(),run:()=>workspace.mergeRequests(),write:false},
-  {name:'knowledge_issues',description:'读取独立议题列表',schema:z.object({offset:z.number().int().min(0).default(0)}).strict(),run:(a:any)=>workspace.issues(a.offset),write:false},
-  {name:'knowledge_comments',description:'读取文档、分类或议题的评论；按 next_offset 翻页',schema:z.object({branch_id:z.string().optional(),document_id:z.uuid().optional(),category_id:z.uuid().optional(),issue_id:z.uuid().optional(),offset:z.number().int().min(0).optional()}).strict(),run:(a:any)=>workspace.comments(a),write:false},
-  {name:'knowledge_history',description:'读取可见分支提交历史',schema:branch.extend({offset:z.number().int().min(0).default(0)}),run:(a:any)=>workspace.history(a.branch_id,a.offset),write:false},
-  {name:'knowledge_request',description:'查询本人知识库操作的幂等回执',schema:z.object({request_id:z.uuid()}).strict(),run:async(a:any)=>({result:await workspace.receipt(a.request_id)}),write:false},
+  {name:'knowledge_issues',description:'读取独立议题列表',schema:issueQuery,run:(a:unknown)=>workspace.issues(issueQuery.parse(a).offset),write:false},
+  {name:'knowledge_comments',description:'读取文档、分类或议题的评论；按 next_offset 翻页',schema:commentQuery,run:(a:unknown)=>workspace.comments(commentQuery.parse(a)),write:false},
+  {name:'knowledge_history',description:'读取可见分支提交历史',schema:historyQuery,run:(a:unknown)=>{const {branch_id,offset}=historyQuery.parse(a);return workspace.history(branch_id,offset)},write:false},
+  {name:'knowledge_request',description:'查询本人知识库操作的幂等回执',schema:receiptQuery,run:async(a:unknown)=>({result:await workspace.receipt(receiptQuery.parse(a).request_id)}),write:false},
   ...([
    ['knowledge_create_branch','从主分支创建修改分支',s.branch,'createBranch'],
    ['knowledge_delete_branch','经创建者明确授权删除非主分支，关闭未完成审核并保留历史',s.deleteBranch,'deleteBranch'],
@@ -76,6 +82,6 @@ export function workspaceTools(workspace:KnowledgeWorkspace, frontendUrl:(path:s
    ['knowledge_issue_from_annotation','从可公开的文档或分类解释批注发起议题，保存原引用',s.issueFromComment,'issueFromComment'],
    ['knowledge_issue_conclusion','记录议题结论及可选的达标候选选择',s.issueState,'setIssueState'],
    ['knowledge_comment','发表普通评论、精确引用批注或回复',s.comment,'comment'],
-  ] as const).map(([name,description,schema,method])=>({name,description,schema,run:(a:any)=>workspace[method](a),write:true})),
+  ] as const).map(([name,description,schema,method])=>({name,description,schema,run:(a:unknown)=>workspace[method](a),write:true})),
  ];
 }
