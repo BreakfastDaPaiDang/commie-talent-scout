@@ -200,6 +200,7 @@ export function TaskHistory({
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const loadSequence = React.useRef(0);
+  const request = React.useRef<AbortController | null>(null);
   const [cursors, setCursors] = useState<{
     comments: string | null;
     events: string | null;
@@ -209,6 +210,8 @@ export function TaskHistory({
   });
   async function load() {
     const sequence = ++loadSequence.current;
+    request.current?.abort();
+    request.current = new AbortController();
     setLoading(true);
     setError('');
     try {
@@ -218,7 +221,7 @@ export function TaskHistory({
         events_next_cursor?: string | null;
         comments_next_cursor?: string | null;
         member_removal_review?: RemovalReviewDetails;
-      }>('/work-tasks/' + task.id);
+      }>('/work-tasks/' + task.id, undefined, request.current.signal);
       if (sequence !== loadSequence.current) return;
       setEvents(r.events ?? []);
       setComments(r.comments ?? []);
@@ -243,6 +246,7 @@ export function TaskHistory({
     void load();
     return () => {
       loadSequence.current++;
+      request.current?.abort();
     };
   }, [task.id, task.version]);
   async function loadMore() {
@@ -250,22 +254,22 @@ export function TaskHistory({
     setBusy(true);
     setError('');
     try {
-      for (const section of ['comments', 'events'] as const) {
+      const pages = await Promise.all((['comments', 'events'] as const).map(async section => {
         const cursor = cursors[section];
-        if (!cursor) continue;
-        const r = await api<{
+        if (!cursor) return null;
+        const page = await api<{
           items: TaskComment[] | TaskEvent[];
           next_cursor: string | null;
-        }>('/work-tasks/' + task.id + '/history?' + new URLSearchParams({
-          section,
-          cursor
-        }));
-        if (sequence !== loadSequence.current) return;
-        if (section === 'comments') setComments(old => [...old, ...(r.items as TaskComment[])]);else setEvents(old => [...old, ...(r.items as TaskEvent[])]);
-        setCursors(old => ({
-          ...old,
-          [section]: r.next_cursor
-        }));
+        }>('/work-tasks/' + task.id + '/history?' + new URLSearchParams({ section, cursor }), undefined, request.current?.signal);
+        return { section, page };
+      }));
+      if (sequence !== loadSequence.current) return;
+      for (const result of pages) {
+        if (!result) continue;
+        const { section, page } = result;
+        if (section === 'comments') setComments(old => [...old, ...(page.items as TaskComment[])]);
+        else setEvents(old => [...old, ...(page.items as TaskEvent[])]);
+        setCursors(old => ({ ...old, [section]: page.next_cursor }));
       }
     } catch (e) {
       if (sequence === loadSequence.current) setError((e as Error).message);

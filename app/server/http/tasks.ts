@@ -1,3 +1,4 @@
+import { privatePage } from './private-page.ts';
 import { WorkTaskLabels } from '../work-task-labels.ts';
 import { generateMemberMonthlyFollowUps } from '../member-monthly-follow-ups.ts';
 import { generateArchiveFollowUps } from '../archive-follow-ups.ts';
@@ -17,10 +18,20 @@ export function registerTasksRoutes(app: Hono<{ Bindings: Env }>) {
     const actor = await authenticate(c.req.raw, c.env);
     const service = new WorkTasks(c.env, actor, 'web');
     const query = c.req.query();
-    if (query.view === 'hall' && query.since) return c.json(await service.hall(query, query.since));
-    if (query.view !== 'book') return c.json(await service.list(query));
-    const page = await service.book({ ...query, scope: 'all', state: 'all' }, query.selected);
-    return c.json({ ...page, viewer: { id: actor.id, role: actor.role, version: actor.version } });
+    const page = query.view === 'book'
+      ? await service.book({ ...query, scope: 'all', state: 'all' }, query.selected)
+      : query.view === 'hall' && query.since
+        ? await service.hall(query, query.since)
+        : await service.list(query);
+    if (query.compact !== '1') return query.view === 'book' ? privatePage(c.req.raw, actor, page) : c.json(page);
+    // Keep the existing API shape for other callers. The web list sends each preview once.
+    const previews: Record<string, unknown> = {};
+    const tasks = page.tasks.map(({ archive_preview, ...task }) => {
+      if (task.archive_id && archive_preview) previews[task.archive_id] = archive_preview;
+      return task;
+    });
+    const result = { ...page, tasks, previews };
+    return query.view === 'book' ? privatePage(c.req.raw, actor, result) : c.json(result);
   });
   app.post('/api/work-tasks/create', async (c) =>
     c.json(await new WorkTasks(c.env, await authenticate(c.req.raw, c.env), 'web').create(await c.req.json())),

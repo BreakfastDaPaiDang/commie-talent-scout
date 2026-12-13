@@ -1,3 +1,4 @@
+import { privatePage } from './private-page.ts';
 import { archiveAvatarQQ } from '../archive-avatar.ts';
 import { PersonnelRecognition } from '../personnel-recognition.ts';
 import { MemberRemovalReview } from '../member-removal-review.ts';
@@ -58,7 +59,7 @@ export function registerArchivesRoutes(app: Hono<{ Bindings: Env }>) {
       search_match: a.search_match, tag_summary: a.tag_summary,
       has_avatar: !!a.avatar_id || !!archiveAvatarQQ(a.type, a.contacts),
     }));
-    return c.json({ ...page, archives, viewer: { id: actor.id, role: actor.role, version: actor.version } });
+    return privatePage(c.req.raw, actor, { ...page, archives });
   });
   app.get('/api/members', async (c) =>
     c.json(await new Members(c.env, await authenticate(c.req.raw, c.env), 'web').directory(c.req.query())),

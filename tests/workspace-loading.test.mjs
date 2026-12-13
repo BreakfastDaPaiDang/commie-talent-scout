@@ -121,3 +121,31 @@ test('first page reuse is single-use, scoped to the signed-in viewer and exact f
   request.abort();
   assert.equal(await result, undefined);
 });
+
+test('conditional page reads recheck authentication and exact visible content before a 304', async (t) => {
+  const f=fixture();
+  t.after(f.close);
+  const token=uuid(), second=uuid(), other=formalActor(f);
+  const update=f.sqlite.prepare('UPDATE credentials SET hash=? WHERE id=?');
+  update.run(await digest(token), f.actor.credential_id);
+  update.run(await digest(second), other.credential_id);
+  async function get(path,key,tag) {
+    return worker.fetch(new Request(f.env.APP_ORIGIN+'/api/'+path,{headers:{Authorization:'Bearer '+key,...(tag?{'If-None-Match':tag}:{})}}),f.env,{waitUntil(){}})
+  }
+  for (const path of ['work-tasks?view=book&compact=1','archives?type=person&person_scope=members&view=rows']) {
+    const original=await get(path,token);
+    assert.equal(original.status,200);
+    const tag=original.headers.get('etag');
+    assert.ok(tag);
+    assert.match(original.headers.get('cache-control'),/no-store/);
+    const again=await get(path,token,tag);
+    assert.equal(again.status,304);
+    assert.equal(await again.text(),'');
+    assert.equal((await get(path,second,tag)).status,200);
+    assert.equal((await get(path,'missing',tag)).status,401);
+    if(path.startsWith('archives')){
+      f.sqlite.prepare("UPDATE archives SET version=version+1 WHERE id=?").run(other.archiveId);
+      assert.equal((await get(path,token,tag)).status,200);
+    }
+  }
+});

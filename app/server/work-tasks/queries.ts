@@ -5,15 +5,16 @@ import { taskOverdue } from "../../rules/task-notifications.ts";
 import { assertAdmin } from "../credentials.ts";
 import { now } from "../types.ts";
 import { pushCandidates, pushStage, preferenceMatchesSql, type PushableTaskKind } from "../../rules/task-preferences.ts";
-import { TagState } from "../tag-state.ts";
+import { currentMembers, observationSummary } from "../archive-presentation.ts";
+import { tagSummarySql } from "../tag-state.ts";
 import { isMemberArchive, archiveDisplayStatus, archivePath } from "../../rules/archive-states.ts";
 import { taskDeliveryReady, taskRequiresObservation } from "../../rules/task-delivery.ts";
 import { Archives } from "../archives.ts";
 import type { ServiceContext } from './context.ts';
 import {referenceVisibility} from '../reference-visibility.ts';
-import { visibleReference } from './references.ts';
+import { referenceLookup, type TaskReference } from './references.ts';
 import { getTask, taskRoundStartedSql, ownerRoundObservationSql } from './records.ts';
-import { readTaskHistory } from './history.ts';
+import { readAuthorizedHistory } from './history.ts';
 import { readReviewRecognition } from './recognition.ts';
 import { MemberRemovalReview } from '../member-removal-review.ts';
 import { removalReviewRule } from '../../shared/member-removal-review.ts';
@@ -71,11 +72,17 @@ export async function listTasks(context: ServiceContext, input: unknown = {}, wo
   const visibility = referenceVisibility(context.actor);
   // Filter and page IDs before computing previews and reading observation references.
   const page = context.stmt(`WITH page AS MATERIALIZED (
-      SELECT t.id FROM work_tasks t
+      SELECT t.id,t.archive_id FROM work_tasks t
       LEFT JOIN archives ar ON ar.id=t.archive_id AND (ar.deleted=0 OR ?='admin')
       WHERE ${where.join(' AND ')} ORDER BY t.priority,t.updated_at DESC,t.id LIMIT ? OFFSET ?
+    ), previews AS MATERIALIZED (
+      SELECT a.id,a.type,a.name,a.status,a.person_role,a.member_status,a.member_work_paused,
+        a.closed,a.deleted,a.version,a.updated_at,${currentMembers},${observationSummary},${tagSummarySql} tag_summary_json
+      FROM archives a WHERE a.id IN (SELECT archive_id FROM page)
     )
     SELECT t.*,
+      (SELECT json_group_object(l.key,l.name) FROM json_each(t.labels_json) raw
+       JOIN work_task_labels l ON l.key=lower(trim(raw.value))) label_names_json,
       (SELECT json_group_array(json_object('observation_id',r.id,'archive_id',r.archive_id,'content_version',r.version))
        FROM (
          SELECT o.id,o.archive_id,ov.version FROM json_each(t.result_references_json) ref
@@ -98,12 +105,11 @@ export async function listTasks(context: ServiceContext, input: unknown = {}, wo
       ar.deleted archive_deleted,
       ar.version archive_version,
       ar.updated_at archive_updated_at,
-      (SELECT count(*) FROM observations o WHERE o.archive_id=ar.id AND o.deleted=0) archive_observation_count,
-      (SELECT substr(v.body,1,240) FROM observations o JOIN observation_versions v ON v.observation_id=o.id AND v.version=o.content_version WHERE o.archive_id=ar.id AND o.deleted=0 ORDER BY o.updated_at DESC,o.id DESC LIMIT 1) archive_latest_observation,
-      (SELECT json_group_array(json_object('id',m.id,'name',m.name,'frozen',m.frozen)) FROM archive_bindings b JOIN members m ON m.id=b.member_id WHERE b.archive_id=ar.id AND b.status=ar.status) archive_members_json
+      ar.observation_count archive_observation_count, ar.latest_observation archive_latest_observation,
+      ar.members_json archive_members_json, ar.tag_summary_json
       FROM page JOIN work_tasks t ON t.id=page.id
-      LEFT JOIN archives ar ON ar.id=t.archive_id
-      ORDER BY t.priority,t.updated_at DESC,t.id`, context.actor.role, ...args, a.limit + 1, a.offset, ...visibility.args);
+      LEFT JOIN previews ar ON ar.id=t.archive_id
+      ORDER BY t.priority,t.updated_at DESC,t.id`, context.actor.role, ...args, a.limit + 1, a.offset, context.actor.id, context.actor.role, ...visibility.args);
   const [rows, counts] = book && !a.offset && !a.query
     ? await context.env.DB.batch([page, completionCounts(context)]) as [D1Result, D1Result<CompletionCounts>]
     : [await page.all()];
@@ -112,11 +118,19 @@ export async function listTasks(context: ServiceContext, input: unknown = {}, wo
     archive_id: string | null;
     archive_members_json?: string | null;
   })[];
-  const archiveIds = [...new Set(tasks.map(task => task.archive_id).filter((id): id is string => !!id))];
-  const [labelNames, tagSummaries] = await Promise.all([
-    new WorkTaskLabels(context.env, context.actor).names(tasks.flatMap(task => JSON.parse(String(task.labels_json ?? '[]')) as string[])),
-    new TagState(context.env, context.actor).summaries(archiveIds)
-  ]);
+  // Old imports may contain display names or keys requiring Unicode normalization
+  // that SQLite's lower() cannot perform. Resolve only those misses in one fallback.
+  const labelNames = new Map<string, string>();
+  for (const task of tasks) {
+    for (const [key, name] of Object.entries(JSON.parse(String(task.label_names_json)) as Record<string,string>))
+      labelNames.set(key, name);
+    delete task.label_names_json;
+  }
+  const missing = tasks.flatMap(task => taskLabelKeys(JSON.parse(String(task.labels_json ?? '[]'))))
+    .filter(key => !labelNames.has(key) && taskLabelDisplay(key) === key);
+  if (missing.length) {
+    for (const [key, name] of await new WorkTaskLabels(context.env, context.actor).names(missing)) labelNames.set(key, name);
+  }
   for (const task of tasks) {
     const labelKeys = taskLabelKeys(JSON.parse(String(task.labels_json ?? '[]')) as string[]);
     task.label_keys = labelKeys;
@@ -156,13 +170,11 @@ export async function listTasks(context: ServiceContext, input: unknown = {}, wo
         observation_count: task.archive_observation_count ?? 0,
         latest_observation: task.archive_latest_observation ?? null,
         members: JSON.parse(task.archive_members_json ?? '[]'),
-        tag_summary: tagSummaries.get(task.archive_id) ?? {
-          tags: [],
-          total: 0
-        }
+        tag_summary: JSON.parse(String(task.tag_summary_json))
       };
     }
     for (const key of ['archive_person_role', 'archive_member_status', 'archive_closed', 'archive_deleted']) delete task[key];
+    delete task.tag_summary_json;
     delete task.archive_members_json;
     delete task.archive_type;
     delete task.archive_name;
@@ -173,10 +185,14 @@ export async function listTasks(context: ServiceContext, input: unknown = {}, wo
     delete task.archive_latest_observation;
     delete task.labels_json;
   }
-  if (a.scope === 'admin') for (const task of tasks) {
-    const candidates = await taskCandidates(context, task as unknown as Row);
-    task.candidate_count = candidates.length;
-    task.push_stage = pushStage(isPushableTask(task as unknown as Row), now());
+  if (a.scope === 'admin' && tasks.length) {
+    const members = await candidateMembers(context);
+    const at = now();
+    for (const task of tasks) {
+      const pushable = isPushableTask(task as unknown as Row);
+      task.candidate_count = pushCandidates(pushable, members).length;
+      task.push_stage = pushStage(pushable, at);
+    }
   }
   return {
     tasks,
@@ -184,7 +200,7 @@ export async function listTasks(context: ServiceContext, input: unknown = {}, wo
     next_offset
   };
 }
-export async function taskCandidates(context: ServiceContext, task: Row) {
+async function candidateMembers(context: ServiceContext) {
   const rows = await context.stmt(`SELECT m.id,m.name,m.frozen,p.all_work,p.kinds_json FROM members m LEFT JOIN member_work_preferences p ON p.member_id=m.id WHERE m.frozen=0 AND m.identity_kind='human' ORDER BY m.name,m.id`).all<{
     id: string;
     name: string;
@@ -192,7 +208,7 @@ export async function taskCandidates(context: ServiceContext, task: Row) {
     all_work: number | null;
     kinds_json: string | null;
   }>();
-  return pushCandidates(isPushableTask(task), rows.results.map(r => ({
+  return rows.results.map(r => ({
     id: r.id,
     name: r.name,
     frozen: !!r.frozen,
@@ -201,7 +217,7 @@ export async function taskCandidates(context: ServiceContext, task: Row) {
       all: !!r.all_work,
       kinds: JSON.parse(r.kinds_json ?? '[]') as PushableTaskKind[]
     }
-  })));
+  }));
 }
 export function isPushableTask(task: Row) {
   return {
@@ -216,21 +232,20 @@ export async function getTaskDetail(context: ServiceContext, id: string) {
   const task = await getTask(context, id);
   const archives = new Archives(context.env, context.actor, context.source);
   const archive = task.archive_id ? await archives.get(task.archive_id) : null;
-  const resultRefs = JSON.parse(task.result_references_json ?? '[]') as {
-      observation_id: string;
-      content_version: number;
-    }[],
-    visibleResultRefs = [];
-  for (const reference of resultRefs) {
-    const current = await visibleReference(context, task, reference);
-    if (current) visibleResultRefs.push(current);
-  }
-  const initiator = await context.stmt('SELECT name,version FROM members WHERE id=?', task.initiator_id).first<{
-    name: string;
-    version: number;
-  }>();
-  const labelKeys = taskLabelKeys(JSON.parse(task.labels_json ?? '[]') as string[]),
-    labelNames = await new WorkTaskLabels(context.env, context.actor).names(labelKeys);
+  const resultRefs = JSON.parse(task.result_references_json ?? '[]') as TaskReference[];
+  const labelKeys = taskLabelKeys(JSON.parse(task.labels_json ?? '[]') as string[]);
+  const [resolve, initiator, labelNames, events, comments, recognition, removalReview] = await Promise.all([
+    referenceLookup(context, task, resultRefs),
+    context.stmt('SELECT name,version FROM members WHERE id=?', task.initiator_id).first<{ name: string; version: number }>(),
+    new WorkTaskLabels(context.env, context.actor).names(labelKeys),
+    readAuthorizedHistory(context, task, { section: 'events' }),
+    readAuthorizedHistory(context, task, { section: 'comments' }),
+    context.source === 'mcp' && task.kind === 'audit' && task.source === 'rule' && archive
+      ? readReviewRecognition(context, id, archive.id, archives.url(archive)) : null,
+    archive && task.automation_rule === removalReviewRule
+      ? new MemberRemovalReview(context.env, context.actor, context.source).taskDetails(id, archive.id, archives.url(archive)) : null,
+  ]);
+  const visibleResultRefs = resolve(resultRefs);
   const safeTask = {
     ...task,
     requires_observation_reference: taskRequiresObservation(task),
@@ -251,17 +266,6 @@ export async function getTaskDetail(context: ServiceContext, id: string) {
   delete (safeTask as {
     labels_json?: string;
   }).labels_json;
-  const [events, comments, recognition, removalReview] = await Promise.all([readTaskHistory(context, {
-    id,
-    section: 'events'
-  }), readTaskHistory(context, {
-    id,
-    section: 'comments'
-  }), context.source === 'mcp' && task.kind === 'audit' && task.source === 'rule' && archive
-    ? readReviewRecognition(context, id, archive.id, archives.url(archive))
-    : null, archive && task.automation_rule === removalReviewRule
-    ? new MemberRemovalReview(context.env, context.actor, context.source).taskDetails(id, archive.id, archives.url(archive))
-    : null]);
   return {
     task: safeTask,
     events: events.items,

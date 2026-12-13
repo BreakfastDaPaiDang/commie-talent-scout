@@ -1,21 +1,17 @@
 import { prepareRoute } from './page-requests';
 import React from 'react';
 import {api,type Member} from '../api';
-import {MemberBackfill} from '../../ui/MemberBackfill';
-import {KnowledgePage} from '../KnowledgePage';
-import {CatalogPage} from '../CatalogPage';
-import {StatisticsPage} from '../StatisticsPage';
-import {NotificationCenter} from '../NotificationCenter';
-import {ResourcePage} from '../ResourcePage';
-import {AuxiliaryTools} from '../../ui/AuxiliaryTools';
 import {ProfilePage} from '../AvatarEditor';
 import {TagLibraryPage} from '../TagsSection';
 import {AgentPage,ConnectionsPage} from '../ConnectionPages';
 import {WorkTasksPage} from '../WorkTasksPage';
 import {ArchivesPage,ArchiveTrashPage} from '../ArchivesPage';
-import {MembersPage} from '../MembersPage';
-import {CallsPage} from '../TaskReviewPage';
 import {primaryNavigation,resolveRoute,type RouteId} from './routes';
+
+import {
+  MemberBackfill, KnowledgePage, CatalogPage, StatisticsPage, NotificationCenter,
+  ResourcePage, AuxiliaryTools, MembersPage, CallsPage, RouteFrame, warmRouteModule,
+} from './deferred-pages';
 
 type PageContext = {
   member: Member;
@@ -58,9 +54,18 @@ const views: Record<RouteId,(context:PageContext)=>React.ReactNode> = {
 
 export function PageRoutes(context:PageContext) {
   const archiveLink = ['archive','observation','event'].some(key=>new URLSearchParams(location.search).has(key));
-  return views[resolveRoute(context.path,archiveLink)](context);
+  const route = resolveRoute(context.path,archiveLink);
+  return <RouteFrame key={route}>{views[route](context)}</RouteFrame>;
 }
 
 export function PrimaryNavigation({path,legacyArchiveLink,navigate,actor}:{actor:Member;path:string;legacyArchiveLink:boolean;navigate:(path:string)=>void}) {
-  return <>{primaryNavigation(path,legacyArchiveLink).map(item=><button key={item.path} className={item.active?'active':''} aria-current={item.active?'page':undefined} onPointerEnter={()=>{if(!item.active)prepareRoute(item.path,actor);}} onFocus={()=>{if(!item.active)prepareRoute(item.path,actor);}} onClick={()=>navigate(item.path)}>{item.title}</button>)}</>;
+  return <>{primaryNavigation(path,legacyArchiveLink).map(item => {
+    const warm = () => {
+      if (item.active) return;
+      warmRouteModule(item.path);
+      prepareRoute(item.path, actor);
+    };
+    return <button key={item.path} className={item.active?'active':''} aria-current={item.active?'page':undefined}
+      onPointerEnter={warm} onFocus={warm} onClick={()=>navigate(item.path)}>{item.title}</button>;
+  })}</>;
 }

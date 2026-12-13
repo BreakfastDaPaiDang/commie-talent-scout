@@ -1,11 +1,11 @@
+import { clearPageBodies } from './page-bodies';
 import '../shared/browser-crypto';
 import { prepareRoute } from './navigation/page-requests';
 import { discardFirstPage } from './first-page';
 import { HomePage } from './HomePage';
 // Keep shared shell styles ahead of route-specific styles, as before extraction.
 import { PrimaryNavigation, PageRoutes } from './navigation/PageRoutes';
-import { KnowledgePage } from './KnowledgePage';
-import { CatalogPage } from './CatalogPage';
+import { KnowledgePage, CatalogPage, RouteFrame, warmRouteModule } from './navigation/deferred-pages';
 import { MembershipNotice } from './MembershipNotice';
 import { ThemePicker } from '../ui/ThemePicker';
 import { LoginScene } from '../ui/LoginScene';
@@ -68,15 +68,24 @@ function App() {
       discardFirstPage();
       if (!(e instanceof ApiError && e.status === 401)) setError(e.message);
     }).finally(() => setLoading(false));
-    prepareRoute(location.pathname, undefined, new URLSearchParams(location.search).get('task'));
-    window.addEventListener('pagehide', discardFirstPage);
-    return () => window.removeEventListener('pagehide', discardFirstPage);
+    const params = new URLSearchParams(location.search);
+    const archiveLink = ['archive','observation','event'].some(key => params.has(key));
+    const route = location.pathname === '/' ? (archiveLink ? '/people' : '/tasks') : location.pathname;
+    warmRouteModule(route);
+    prepareRoute(route, undefined, params.get('task'));
+    const clearPages = () => { discardFirstPage(); clearPageBodies(); };
+    window.addEventListener('pagehide', clearPages);
+    return () => window.removeEventListener('pagehide', clearPages);
   }, []);
   useEffect(() => {
     if (busy || loading) return;
     const revision = sessionRevision.current;
     return watchSession((next, restored) => {
       if (revision !== sessionRevision.current) return;
+      if (next?.id !== member?.id || next?.role !== member?.role || next?.version !== member?.version) {
+        discardFirstPage();
+        clearPageBodies();
+      }
       if (next?.id !== member?.id) {
         sessionRevision.current++;
         clearUploadMemory();
@@ -90,7 +99,7 @@ function App() {
       }
       setMember(old => old?.id === next?.id && old?.version === next?.version ? old : next);
     }, Boolean(member));
-  }, [busy, loading, member?.id]);
+  }, [busy, loading, member?.id, member?.role, member?.version]);
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     sessionRevision.current++;
@@ -194,7 +203,7 @@ function App() {
   if (loading) return <main className="initial-loading" role="status">正在打开工作台…</main>;
   const legacyArchiveLink = ['archive', 'observation', 'event'].some(key => new URLSearchParams(location.search).has(key));
   if ((path === '/home' || path === '/' && !legacyArchiveLink && !member) && !member?.must_change_password) return <HomePage memberName={member?.name} onNavigate={navigate} />;
-  if (!member && (path === '/knowledge' || path === '/catalog')) return <div className="app"><TopBar onHome={() => navigate('/')} navigation={<button className="active" onClick={() => navigate('/knowledge')}>知识库</button>} tools={<button className="tool-link" onClick={() => navigate('/')}>返回主站登录</button>} />{path === '/knowledge' ? <KnowledgePage /> : <CatalogPage />}</div>;
+  if (!member && (path === '/knowledge' || path === '/catalog')) return <div className="app"><TopBar onHome={() => navigate('/')} navigation={<button className="active" onClick={() => navigate('/knowledge')}>知识库</button>} tools={<button className="tool-link" onClick={() => navigate('/')}>返回主站登录</button>} /><RouteFrame key={path}>{path === '/knowledge' ? <KnowledgePage /> : <CatalogPage />}</RouteFrame></div>;
   if (!member || member.must_change_password || path === '/account/password') return <div className="login-page"><ThemePicker /><LoginScene /><main className="login-form"><Brand />
     {member ? <><h1 className="password-heading">{member.must_change_password ? '设置你的密码' : '修改密码'}</h1><p>{member.must_change_password ? '首次登录，请更换临时密码。' : '修改后，所有旧登录和连接会失效。'}</p><form aria-label="修改密码" onSubmit={change}>
       <input type="hidden" name="username" autoComplete="username" value={member.username} />

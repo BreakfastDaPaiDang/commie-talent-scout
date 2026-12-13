@@ -162,3 +162,27 @@ test('task book groups processing states before priority and never groups by leg
   assert.deepEqual([...f.w.document.querySelectorAll('.task-row-title strong')].map(e=>e.textContent),['关闭 P2','取消 P2','提交 P2','进行 P0','进行 P2','等待 P0']);
  }finally{await f.close();}
 });
+
+test('book renders the first page while later pages load, restores shared previews and ignores duplicate rows', async () => {
+  const f = environment(), original = globalThis.fetch;
+  f.w.history.replaceState(null,'','http://localhost/tasks');
+  let release!: (response: Response) => void;
+  const next = new Promise<Response>(resolve => { release = resolve; });
+  const { archive_preview: _, ...row } = task;
+  globalThis.fetch = async url => {
+    const path = new URL(String(url), 'http://localhost');
+    if (path.pathname !== '/api/work-tasks') return Response.json({});
+    if (path.searchParams.get('offset') === '1') return next;
+    return Response.json({tasks:[row],previews:{[archive.id]:archive},next_offset:1});
+  };
+  try {
+    const {WorkTasksPage}=await import('../app/client/WorkTasksPage');
+    await act(async()=>f.root.render(<WorkTasksPage actor={actor} onOpenArchive={()=>{}}/>));
+    assert.equal(f.w.document.querySelectorAll('.task-index-item').length,1);
+    assert.match(f.w.document.body.textContent!,/正在加载其余任务/);
+    assert.match(f.w.document.body.textContent!,/任务对象/);
+    await act(async()=>release(Response.json({tasks:[task,{...task,id:'second',title:'第二条任务'}],next_offset:null})));
+    assert.equal(f.w.document.querySelectorAll('.task-index-item').length,2);
+    assert.doesNotMatch(f.w.document.body.textContent!,/正在加载其余任务/);
+  } finally { globalThis.fetch=original; await f.close(); }
+});

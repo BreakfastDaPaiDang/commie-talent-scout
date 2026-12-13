@@ -428,3 +428,43 @@ test('a task list page resolves result observations in bounded reads with the or
   const own = await author.list({state: 'all', limit: 1});
   assert.deepEqual(own.tasks[0].result_references, [second, removed, first].map(ref => ({...ref, archive_id: archive.id})));
 });
+
+test('task history resolves current, historical, and event references in bounded reads with per-viewer visibility', async t=>{
+  const f=fixture();
+  t.after(f.close);
+  const reader=addMember(f,'历史读者'), author=new WorkTasks(f.env, f.actor,'web');
+  const archive=await new Archives(f.env, f.actor,'web').create({type:'person',name:'测试引用',request_id:uuid()});
+  const task=await author.create({...taskInput(),archive_id:archive.id});
+  const first=resultReference(f,archive.id), hidden=resultReference(f,archive.id), last=resultReference(f,archive.id);
+  const refs=[last,hidden,first];
+  const add=()=>author.addComment({task_id:task.id,body:'虚构测试',references:refs,request_id:uuid()});
+  await add();
+  let calls=0;
+  const db=f.env.DB;
+  const service=new WorkTasks({...f.env,DB:{...db,prepare(sql){calls++;return db.prepare(sql)}}},reader,'web');
+  await service.detail(task.id);
+  const before=calls;
+  for(let i=0;i<9;i++)await add();
+  f.sqlite.prepare('UPDATE observations SET deleted=1 WHERE id=?').run(hidden.observation_id);
+  calls=0;
+  const detail=await service.detail(task.id);
+  assert.equal(calls,before);
+  assert.ok(calls<=8);
+  assert.equal(detail.comments.length,10);
+  for (const comment of detail.comments) {
+    for(const entry of [comment,...comment.history]){
+      assert.deepEqual(entry.references.map(r=>r.observation_id),[last.observation_id,first.observation_id]);
+      assert.equal(entry.references_restricted,true);
+    }
+  }
+  assert.equal((await author.detail(task.id)).comments[0].references.length,3);
+  assert.ok(!JSON.stringify(detail).includes(hidden.observation_id));
+  const snapshot=JSON.stringify({result_references:[last,hidden,first,last]});
+  f.sqlite.prepare("UPDATE work_task_events SET after_json=? WHERE task_id=?").run(snapshot,task.id);
+  const events=await service.history({id:task.id,section:'events'});
+  for (const event of events.items) {
+    assert.deepEqual(event.references.map(r=>r.observation_id),[last.observation_id,first.observation_id,last.observation_id]);
+    assert.equal(event.references_restricted,true);
+    assert.ok(!event.after_json.includes('result_references'));
+  }
+});

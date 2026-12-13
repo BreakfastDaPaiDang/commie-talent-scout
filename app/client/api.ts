@@ -1,3 +1,4 @@
+import { clearPageBodies, pageValidator } from './page-bodies';
 import { discardFirstPage, type Viewer } from './first-page';
 export type Member = Viewer & {
   identity_kind?: 'human' | 'service';
@@ -32,23 +33,41 @@ export async function requestJson<T = unknown>(
   path: string,
   body?: unknown,
   signal?: AbortSignal,
+  pageRead?: 'preload' | 'revalidate',
 ): Promise<T> {
-  if (body !== undefined) discardFirstPage();
+  if (body !== undefined) {
+    discardFirstPage();
+    clearPageBodies();
+  }
+  const validator = pageRead && service === 'main' && body === undefined ? pageValidator(path) : undefined;
   const { base, code, message } = services[service];
   const response = await fetch(base + path, {
     signal,
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'same-origin',
     cache: 'no-store',
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    headers: validator?.current
+      ? { 'If-None-Match': validator.current.etag }
+      : body === undefined
+        ? {}
+        : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (response.status === 304 && validator?.current) return validator.current.body as T;
+  if (response.status === 401 || response.status === 403) clearPageBodies();
   const data = (await response.json()) as T & { error?: { code?: string; message?: string } };
   if (!response.ok) {
     // A secondary service or an earlier request can fail while the current session is valid.
-    if (service === 'main' && response.status === 401 && path !== '/auth/login' && path !== '/auth/me')
+    if (
+      pageRead !== 'preload' &&
+      service === 'main' &&
+      response.status === 401 &&
+      path !== '/auth/login' &&
+      path !== '/auth/me'
+    )
       window.dispatchEvent(new Event(sessionCheckEvent));
     throw new ApiError(response.status, data.error?.code ?? code, data.error?.message ?? message);
   }
+  if (!signal?.aborted) validator?.remember(response, data);
   return data;
 }

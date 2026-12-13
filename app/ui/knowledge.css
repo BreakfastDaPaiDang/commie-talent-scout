@@ -12,8 +12,6 @@
 
 html[data-theme=night] .kb-workspace .button.primary,html[data-theme=night] .kb-form .button.primary{background:#785352;box-shadow:none;border-color:#8b6562;color:#f0e9e2}
 html[data-theme=night] .kb-view-switch .active,html[data-theme=night] .kb-current{background:#785352;color:#f0e9e2}
-@media(max-width:600px){.topbar .primary-nav:has(>button:nth-child(6)){gap:4px;justify-content:space-between;max-width:100%}.topbar .primary-nav:has(>button:nth-child(6))>button{font-size:clamp(14px,4.7vw,18px)}}
-@media(min-width:601px) and (max-width:1500px){.topbar .primary-nav:has(>button:nth-child(6)){gap:clamp(16px,2vw,28px)}}
 
 .kb-library-views{display:flex;gap:26px;margin:0 0 18px;border-bottom:1px solid var(--line)}.kb-library-views button{padding:0 2px 11px;font-size:16px;border-bottom:3px solid transparent}.kb-library-views button.active{border-bottom-color:var(--red);font-weight:700;color:var(--red)}
 .kb-review-bar{flex:none;border-top:1px solid var(--line);padding:10px 35px 12px;background:var(--paper)}.kb-review-bar>.button{width:100%;min-height:44px;font-size:16px}.kb-review-progress{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;margin-bottom:8px}.kb-review-bar>.kb-muted{margin-top:8px}.kb-review-preview h3{font-size:24px}.kb-review-copy{white-space:pre-wrap;overflow-wrap:anywhere;max-height:36dvh;overflow:auto;font-size:18px;line-height:1.8;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
