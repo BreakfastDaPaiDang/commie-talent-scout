@@ -116,10 +116,12 @@ test('a successful foreground detail acknowledges the archive once; background r
   const f = environment(),
     sent: string[] = [],
     confirmed: unknown[] = [];
-  let detailReads = 0;
+  let detailReads = 0,
+    listReads = 0;
   const { ArchivesPage } = await import('../app/client/ArchivesPage');
   globalThis.fetch = async (url, options) => {
     const path = String(url);
+    if (path.startsWith('/api/archives?')) listReads++;
     if (path === '/api/archives/' + id) {
       detailReads++;
       return Response.json({
@@ -157,7 +159,14 @@ test('a successful foreground detail acknowledges the archive once; background r
       await new Promise((r) => setTimeout(r, 850));
     });
     await settle();
-    assert.ok(detailReads >= 2);
+    assert.equal(listReads, 2);
+    assert.equal(detailReads, 1, 'read confirmation refreshes the counts without another detail ticket');
+    await act(async () => {
+      f.w.dispatchEvent(new f.w.CustomEvent('cts-reading-stale'));
+      await new Promise((r) => setTimeout(r, 850));
+    });
+    await settle();
+    assert.equal(detailReads, 2, 'stale content still needs a fresh detail');
     assert.deepEqual(sent, [ticket], 'the original open is retained across count and detail refreshes');
   } finally {
     await f.close();
@@ -428,6 +437,45 @@ test('paginated inbox reconciles newly loaded events against the earlier confirm
     assert.ok(f.rows().every((r) => r.classList.contains('read')));
     assert.equal(f.w.document.querySelector('.archive-load'), null);
   } finally {
+    await f.close();
+  }
+});
+
+test('replaced filters abort old list requests and focus events share a background refresh', async () => {
+  const f = environment();
+  const { useArchiveList } = await import('../app/client/archives/useArchiveList');
+  const { defaults } = await import('../app/client/archives/preferences');
+  const pending: { signal: AbortSignal; resolve: (r: Response) => void }[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (_, options) =>
+    new Promise<Response>((resolve) => pending.push({ signal: options!.signal!, resolve }));
+  function List({ query }: { query: string }) {
+    const { items, loading } = useArchiveList({
+      type: 'person',
+      personScope: 'external',
+      detailOnly: false,
+      trash: false,
+      pref: { ...defaults, query },
+    });
+    return <div>{loading ? 'loading' : items[0]?.name}</div>;
+  }
+  const page = (name: string) => Response.json({ archives: [{ ...archive, name }], next_cursor: null });
+  try {
+    await act(async () => f.root.render(<List query="" />));
+    await act(async () => f.root.render(<List query="new" />));
+    assert.equal(pending[0].signal.aborted, true);
+    await act(async () => pending[1].resolve(page('new')));
+    await act(async () => pending[0].resolve(page('stale')));
+    await act(async () => {
+      f.w.dispatchEvent(new f.w.Event('focus'));
+      f.w.document.dispatchEvent(new f.w.Event('visibilitychange'));
+    });
+    assert.equal(pending.length, 3);
+    assert.equal(f.w.document.body.textContent, 'new');
+    await act(async () => pending[2].resolve(page('updated')));
+    assert.equal(f.w.document.body.textContent, 'updated');
+  } finally {
+    globalThis.fetch = original;
     await f.close();
   }
 });

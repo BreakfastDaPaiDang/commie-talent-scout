@@ -25,17 +25,19 @@ const services = {
   knowledge: { base: '/api/knowledge-workspace', code: 'KNOWLEDGE_ERROR', message: '知识库暂不可用' },
 };
 
-export function api<T = unknown>(path: string, body?: unknown): Promise<T> {
-  return requestJson('main', path, body);
+export function api<T = unknown>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  return requestJson('main', path, body, signal);
 }
 
 export async function requestJson<T = unknown>(
   service: keyof typeof services,
   path: string,
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   const { base, code, message } = services[service];
   const response = await fetch(base + path, {
+    signal,
     method: body === undefined ? 'GET' : 'POST',
     credentials: 'same-origin',
     cache: 'no-store',
