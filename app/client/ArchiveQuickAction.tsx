@@ -1,6 +1,6 @@
 import {notifyMembershipJoined} from './MembershipNotice';
 import type {MembershipResult} from '../shared/feishu-invitation';
-import React,{useState} from 'react';
+import {useState} from 'react';
 import {archivePrimaryAction,archiveStateLabel} from '../rules/archive-states';
 import {DetailActions} from '../ui/TaskBook';
 import {Icon} from '../ui/icons';

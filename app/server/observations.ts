@@ -1,11 +1,12 @@
+import type {Observation, AttachmentInfo} from '../shared/observations.ts';
 import {groupActivities} from '../shared/activity-groups.ts';
-import {Reading,eventVisibility,type ReadDelivery} from './reading.ts';
+import {Reading,eventVisibility} from './reading.ts';
 import {z} from 'zod';
 import {Archives} from './archives.ts';
 import {command,requestId,expectedVersion,type Source} from './commands.ts';
 import {Failure,now,uid,type Actor,type Env} from './types.ts';
 import {TagState} from './tag-state.ts';
-import {Images,imageIds,attachmentProjection,type AttachmentInfo} from './images.ts';
+import {Images,imageIds,attachmentProjection} from './images.ts';
 
 export function initialObservation(service: Archives, id: string, archiveId: string, body: string, occurredAt: string|null, at: string) {
   return [
@@ -18,7 +19,6 @@ export const occurredAt=z.iso.datetime({offset:true}).nullable();
 export const observationCreateInput=z.object({archive_id:z.uuid(),body:observationBody.default(''),attachment_ids:imageIds.default([]),occurred_at:occurredAt.default(null),request_id:requestId}).strict().refine(a=>!!a.body.trim()||a.attachment_ids.length>0,'正文与图片至少有一项');
 export const observationUpdateInput=z.object({id:z.uuid(),expected_version:expectedVersion,body:observationBody,attachment_ids:imageIds.optional().describe('完整图片列表；省略保留当前图片，空数组明确移除当前图片，旧版本仍保留。'),occurred_at:occurredAt,request_id:requestId}).strict();
 export const observationStateInput=z.object({id:z.uuid(),expected_version:expectedVersion,request_id:requestId}).strict();
-export type Observation={reading?:ReadDelivery|null;id:string;archive_id:string;author_id:string;author_name:string;created_at:string;updated_at:string;version:number;content_version:number;body:string;occurred_at:string|null;deleted:boolean;deleted_at:string|null;deleted_by:string|null;deleted_by_name:string|null;editable:boolean;deletable:boolean;restorable:boolean;attachments:AttachmentInfo[];author_avatar_url:string};
 type Row=Omit<Observation,'deleted'|'editable'|'deletable'|'restorable'|'attachments'|'author_avatar_url'>&{deleted:number;archive_closed:number;archive_deleted:number;attachments_json:string;author_version:number};
 const columns='o.id,o.archive_id,o.author_id,m.name author_name,o.created_at,o.updated_at,o.version,o.content_version,o.deleted,o.deleted_at,o.deleted_by,(SELECT name FROM members WHERE id=o.deleted_by) deleted_by_name,v.body,v.occurred_at,a.closed archive_closed,a.deleted archive_deleted,m.version author_version,'+attachmentProjection('o.id','o.content_version')+' attachments_json';
 const joins='observations o JOIN observation_versions v ON v.observation_id=o.id AND v.version=o.content_version JOIN members m ON m.id=o.author_id JOIN archives a ON a.id=o.archive_id';

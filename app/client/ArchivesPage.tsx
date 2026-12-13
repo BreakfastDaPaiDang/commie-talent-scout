@@ -62,7 +62,6 @@ export function ArchivesPage({
     expanded,
     setExpanded,
     focus,
-    setFocus,
     choose,
     openTaskArchive
   } = useArchiveNavigation({
@@ -95,7 +94,6 @@ export function ArchivesPage({
   const {
     directory,
     directoryError,
-    directoryRetry,
     setDirectoryRetry
   } = useArchiveDirectory();
   const {

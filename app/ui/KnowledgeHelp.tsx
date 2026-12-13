@@ -1,4 +1,4 @@
-import React,{useLayoutEffect,useRef,useState,type RefObject} from 'react';
+import {useLayoutEffect,useRef,useState,type RefObject} from 'react';
 import {createPortal} from 'react-dom';
 import './knowledge-help.css';
 

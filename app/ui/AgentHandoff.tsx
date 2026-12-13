@@ -1,4 +1,3 @@
-import React from 'react';
 import {dshDesktop} from '../shared/dsh-desktop';
 import './agent-onboarding.css';
 

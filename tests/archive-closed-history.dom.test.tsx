@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-import React,{act} from 'react';
+import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 const actor={id:'20000000-0000-4000-8000-000000000001',username:'fixture',name:'虚构管理员',role:'admin' as const,must_change_password:false,version:1,qq:null,avatar_id:null};
 

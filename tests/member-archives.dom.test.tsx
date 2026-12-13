@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-import React,{act} from 'react';
+import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import type {Archive} from '../app/server/archives';
 

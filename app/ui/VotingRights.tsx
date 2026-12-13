@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {monthDistance,votingMonth,type VotingOverview,type VotingRecord} from '../shared/voting';
 import {Icon} from './icons';
 import './voting-rights.css';

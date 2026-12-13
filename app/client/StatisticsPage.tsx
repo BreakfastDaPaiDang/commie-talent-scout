@@ -1,9 +1,8 @@
-import React from 'react';
 import {knowledgeRead} from './knowledge-api';
 import {api} from './api';
 import {UnifiedStatistics} from '../ui/UnifiedStatistics';
 import {statisticsQueryFromSearch} from '../shared/weekly-report';
-import {loadOverview,saveOverview,observeOverview,overviewRecommendations} from './WorkOverviewPage';
+import {loadOverview,saveOverview,observeOverview,overviewRecommendations} from './overview-api';
 import type {StatisticsQuery,StatisticsResult} from '../shared/statistics';
 import type {OverviewPerson} from '../shared/work-overview';
 const load=(query:StatisticsQuery)=>api<StatisticsResult>('/statistics?'+new URLSearchParams(query));

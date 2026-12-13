@@ -1,10 +1,10 @@
 import { KnowledgeError, uid } from "../types.ts";
-import type { KnowledgeBranch, KnowledgeVersion, KnowledgeCategory, KnowledgeDiff } from "../../../app/shared/knowledge.ts";
+import type { KnowledgeBranch, KnowledgeCategory, KnowledgeDiff } from "../../../app/shared/knowledge.ts";
 import type { ServiceContext } from './context.ts';
 import { getBranch, getDocument, getDocumentRecord, assertEditable, prepareCommit, getVersion, changedDocument, scopeProjection, tagProjection, versionScopeFilter, visibleTag, withTags, type TaggedRow } from './records.ts';
 import { listCategories } from './categories.ts';
 import { runCommand } from './command.ts';
-import { workspaceSchemas } from './inputs.ts';
+import { workspaceSchemas } from '../workspace-schemas.ts';
 import { inheritDocumentScopes, prepareDocumentScopes } from './document-scopes.ts';
 import { reviewSourceMatches, reviewVisible, singleDocumentBranch } from './review-queries.ts';
 import { readingDefaultsVersion, readingSelection } from './reading-defaults.ts';

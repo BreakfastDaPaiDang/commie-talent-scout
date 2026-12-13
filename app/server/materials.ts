@@ -1,3 +1,4 @@
+import type {MaterialInfo, MaterialCapacity} from '../shared/materials.ts';
 import {credentialActor} from './authority.ts';
 import {z} from 'zod';
 import {Archives} from './archives.ts';
@@ -15,8 +16,6 @@ export const materialStateInput=z.object({id:z.uuid(),expected_version:expectedV
 export const materialCancelInput=z.object({id:z.uuid(),request_id:requestId}).strict();
 export const materialQuotaInput=z.object({archive_id:z.uuid(),expected_version:expectedVersion,limit_bytes:z.number().int().min(100_000_000).max(1_000_000_000_000),request_id:requestId}).strict();
 type MaterialRow={id:string;archive_id:string;owner_id:string;source:Source;name:string;description:string;mime_type:string;byte_size:number;sha256:string;object_key:string;state:'pending'|'uploading'|'ready'|'cancelled'|'expired'|'purging'|'purged';deleted:number;version:number;created_at:string;updated_at:string;ready_at:string|null;ticket_hash:string;ticket_expires_at:string;credential_id:string;auth_epoch:number;upload_claim:string|null;lease_until:string|null;owner_name?:string};
-export type MaterialInfo={id:string;archive_id:string;owner_id:string;owner_name:string;name:string;description:string;mime_type:string;byte_size:number;sha256:string;state:string;deleted:boolean;version:number;created_at:string;updated_at:string;editable:boolean;download_url:string;preview_url:string|null;reference_url:string};
-export type MaterialCapacity={limit_bytes:number;used_bytes:number;reserved_bytes:number;available_bytes:number;version:number;count:number;default_bytes:number;max_file_bytes:number};
 const stored="state IN ('ready','purging')";
 const reservation="(state='pending' AND ticket_expires_at>?) OR (state='uploading' AND (ticket_expires_at>? OR lease_until>?))";
 const previewTypes=new Set(['image/png','image/jpeg','image/webp','image/gif','application/pdf']);

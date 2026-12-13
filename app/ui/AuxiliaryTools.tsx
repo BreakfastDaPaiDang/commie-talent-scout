@@ -1,4 +1,3 @@
-import React from 'react';
 import {qceTool,waybackTool,sixinTool} from '../shared/auxiliary-tools';
 import {Icon} from './icons';
 import './auxiliary-tools.css';

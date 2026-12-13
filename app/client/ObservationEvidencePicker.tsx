@@ -1,6 +1,6 @@
-import React, {useEffect, useRef, useState} from 'react';
+import  {useEffect, useRef, useState} from 'react';
 import {ObservationEvidenceSelect} from '../ui/ObservationEvidenceSelect';
-import type {Observation} from '../server/observations';
+import type {Observation} from '../shared/observations';
 import {api} from './api';
 import {PageError} from './ConnectionPages';
 

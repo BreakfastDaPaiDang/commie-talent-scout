@@ -1,4 +1,4 @@
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {api,ApiError} from './api';
 import {TaskObservationEntry} from '../ui/TaskObservationEntry';
 

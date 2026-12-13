@@ -1,5 +1,5 @@
 import type { ServiceContext } from './context.ts';
-import { referenceVisibility } from './references.ts';
+import { referenceVisibility } from '../reference-visibility.ts';
 
 export async function readReviewRecognition(context: ServiceContext, taskId: string, archiveId: string, archiveUrl: string) {
   const round = await context.stmt(`

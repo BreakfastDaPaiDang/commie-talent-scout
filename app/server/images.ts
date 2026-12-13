@@ -1,3 +1,4 @@
+import type {AttachmentInfo} from '../shared/observations.ts';
 import {credentialActor} from './authority.ts';
 import {z} from 'zod';
 import {Archives} from './archives.ts';
@@ -8,7 +9,6 @@ import type {Source} from './commands.ts';
 
 export const imageIds=z.array(z.uuid()).max(10,'每条观察最多 10 张图片').refine(ids=>new Set(ids).size===ids.length,'图片不能重复');
 export const prepareImageInput=z.object({purpose:z.enum(['observation','archive_avatar','member_avatar']),archive_id:z.uuid().optional(),member_id:z.uuid().optional(),mime_type:z.enum(['image/png','image/jpeg','image/webp']),byte_size:z.number().int().min(1).max(MAX_IMAGE_BYTES),sha256:z.string().regex(/^[a-f0-9]{64}$/,'SHA-256 使用小写十六进制')}).strict().refine(a=>a.purpose==='member_avatar'?!!a.member_id&&!a.archive_id:!!a.archive_id&&!a.member_id,'票据须且只能指定对应档案或猎头账号');
-export type AttachmentInfo={id:string;mime_type:string;byte_size:number;width:number;height:number;url:string};
 export function attachmentProjection(observation:string,version:string){return `(SELECT json_group_array(json_object('id',im.id,'mime_type',im.mime_type,'byte_size',im.byte_size,'width',im.width,'height',im.height)) FROM (SELECT a.id,a.mime_type,a.byte_size,a.width,a.height FROM version_attachments va JOIN attachments a ON a.id=va.attachment_id WHERE va.observation_id=${observation} AND va.content_version=${version} ORDER BY va.position) im)`;}
 type Upload={id:string;owner_id:string;auth_epoch:number;credential_id:string;purpose:'observation'|'archive_avatar'|'member_avatar';archive_id:string|null;member_subject_id:string|null;observation_id:string|null;mime_type:string;byte_size:number;sha256:string;ticket_expires_at:string;state:string;object_key:string;width:number|null;height:number|null;lease_until:string|null;upload_claim:string|null;created_at:string};
 let uploadActive=false;

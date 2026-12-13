@@ -1,4 +1,4 @@
-import React,{useSyncExternalStore} from 'react';
+import {useSyncExternalStore} from 'react';
 import {Icon} from './icons';
 import './themes.css';
 

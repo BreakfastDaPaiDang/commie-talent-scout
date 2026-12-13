@@ -1,4 +1,3 @@
-import React from 'react';
 import {TopBar} from '../ui/Workspace';
 import {WhaleHome} from '../ui/WhaleHome';
 

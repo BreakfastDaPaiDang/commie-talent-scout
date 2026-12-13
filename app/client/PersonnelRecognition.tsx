@@ -5,7 +5,7 @@ import { PageError } from './ConnectionPages';
 import { avatarUrl } from './AvatarEditor';
 import { RecognitionSummary, RecognitionIdentity, RecognitionButton, RecognitionConfirmation, RecognitionStartButton } from '../ui/PersonnelRecognition';
 import type { Archive } from '../shared/archives';
-import type { Observation } from '../server/observations';
+import type { Observation } from '../shared/observations';
 import { ObservationEvidencePicker } from './ObservationEvidencePicker';
 import { ImageGallery } from './Images';
 type Vote = {

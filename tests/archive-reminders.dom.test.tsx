@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-import React,{act} from 'react';
+import {act} from 'react';
 
 test('periodic alarm refresh preserves loaded pages and pauses while an actual editor holds unsaved input',async()=>{
  const dom=new JSDOM('<div id="root"></div>',{url:'http://localhost/',pretendToBeVisual:true}),w=dom.window;

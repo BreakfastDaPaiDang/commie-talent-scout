@@ -3,7 +3,7 @@ import React,{useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {api} from './api';
 import {Modal} from './Modal';
 import {ImageViewer} from '../ui/ImageViewer';
-import type {AttachmentInfo} from '../server/images';
+import type {AttachmentInfo} from '../shared/observations';
 import './images.css';
 export type {AttachmentInfo};
 type Target={purpose:'observation'|'archive_avatar'|'member_avatar';archive_id?:string;member_id?:string};

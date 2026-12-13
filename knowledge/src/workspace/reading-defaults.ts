@@ -1,7 +1,7 @@
 import { KnowledgeError } from '../types.ts';
 import type { ServiceContext } from './context.ts';
 import { runCommand } from './command.ts';
-import { workspaceSchemas } from './inputs.ts';
+import { workspaceSchemas } from '../workspace-schemas.ts';
 
 type Scope = {id: string; name: string | null};
 

@@ -15,7 +15,7 @@ const instructions=[
 ].join('\n');
 export async function handleMcp(request:Request,env:Env,ctx:ExecutionContext,actor:CatalogActor){
  const server=new McpServer({name:'commie-knowledge',version:'0.4.0'},{instructions});
- function register(name:string,description:string,schema:z.ZodType,run:(args:any)=>Promise<unknown>,write=false){
+ function register(name:string,description:string,schema:z.ZodType,run:(args:unknown)=>Promise<unknown>,write=false){
   server.registerTool(name,{description,inputSchema:schema,annotations:{readOnlyHint:!write,destructiveHint:name==='knowledge_delete_branch',idempotentHint:true,openWorldHint:false}},async(args:unknown)=>{
    try{const data=await run(args);return {content:[{type:'text' as const,text:JSON.stringify(data)}],structuredContent:data as Record<string,unknown>};}
    catch(error){const known=error instanceof KnowledgeError,data={error:{code:known?error.code:error instanceof z.ZodError?'INVALID_INPUT':'RESULT_UNKNOWN',message:known?error.message:'请核对输入并先查询原请求结果'}};return {isError:true,content:[{type:'text' as const,text:JSON.stringify(data)}],structuredContent:data};}
@@ -26,7 +26,7 @@ export async function handleMcp(request:Request,env:Env,ctx:ExecutionContext,act
  for(const tool of workspaceTools(new KnowledgeWorkspace(env.KNOWLEDGE_DB,actor,undefined,false),frontendUrl))register(tool.name,tool.description,tool.schema,tool.run,tool.write);
  for(const t of catalogTools)register(t.name,t.description,t.schema,async args=>{
   const headers=new Headers(request.headers);headers.set('Origin',env.APP_ORIGIN);headers.delete('Content-Length');headers.set('Content-Type','application/json');
-  const response=await catalogApp.fetch(new Request(env.APP_ORIGIN+t.path(args),{method:t.write?'POST':'GET',headers,body:t.write?JSON.stringify(args):undefined}),env,ctx),data=await response.json() as Record<string,any>;
+  const response=await catalogApp.fetch(new Request(env.APP_ORIGIN+t.path(z.record(z.string(),z.unknown()).parse(args)),{method:t.write?'POST':'GET',headers,body:t.write?JSON.stringify(args):undefined}),env,ctx),data=await response.json() as Record<string,unknown> & {error?:{code?:string;message?:string}};
   if(!response.ok)throw new KnowledgeError(response.status,String(data.error?.code??'RESULT_UNKNOWN'),String(data.error?.message??'操作失败'));
   if(t.name==='catalog_prepare_file')data.upload_url=env.APP_ORIGIN+'/api/catalog/files/'+data.id+'/content';return data;
  },t.write);

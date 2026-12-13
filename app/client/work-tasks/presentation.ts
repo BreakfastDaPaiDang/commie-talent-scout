@@ -36,6 +36,3 @@ export function taskActionTitle(task: Task) {
   const name = task.archive_preview?.name;
   return name && task.title.startsWith(`${name} ${'\u00b7'} `) ? task.title.slice(name.length + 3) : task.title;
 }
-export function taskLabelName(key: string) {
-  return labels[key as Task['kind']] ?? key;
-}

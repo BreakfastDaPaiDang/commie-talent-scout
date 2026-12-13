@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {Modal} from './Modal';
 import {feishuInvitation,feishuInvitationExpired} from '../shared/feishu-invitation';
 import './feishu-invitation.css';

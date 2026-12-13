@@ -1,4 +1,4 @@
-import React,{useEffect,useState,type ReactNode} from 'react';
+import {useEffect,useState,type ReactNode} from 'react';
 import type {Resource,ResourceSave} from '../shared/resources';
 import {ResourceEditor} from './ResourceEditor';
 import './resources.css';

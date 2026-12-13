@@ -1,13 +1,53 @@
-export type Member = {identity_kind?:'human'|'service';id:string;username:string;name:string;role:'admin'|'member';must_change_password:boolean;version:number;qq:string|null;avatar_id:string|null};
-export class ApiError extends Error {status:number;code:string;constructor(status:number,code:string,message:string){super(message);this.status=status;this.code=code;}}
-export const sessionCheckEvent='cts-session-check';
-export async function api<T=unknown>(path:string,body?:unknown):Promise<T>{
-  const response=await fetch('/api'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
-  const data=await response.json() as T & {error?:{code?:string;message?:string}};
-  if(!response.ok){
+export type Member = {
+  identity_kind?: 'human' | 'service';
+  id: string;
+  username: string;
+  name: string;
+  role: 'admin' | 'member';
+  must_change_password: boolean;
+  version: number;
+  qq: string | null;
+  avatar_id: string | null;
+};
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+export const sessionCheckEvent = 'cts-session-check';
+const services = {
+  main: { base: '/api', code: 'UNKNOWN', message: '服务暂时不可用' },
+  catalog: { base: '/api/catalog', code: 'CATALOG_ERROR', message: '暂时无法读取资源' },
+  knowledge: { base: '/api/knowledge-workspace', code: 'KNOWLEDGE_ERROR', message: '知识库暂不可用' },
+};
+
+export function api<T = unknown>(path: string, body?: unknown): Promise<T> {
+  return requestJson('main', path, body);
+}
+
+export async function requestJson<T = unknown>(
+  service: keyof typeof services,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const { base, code, message } = services[service];
+  const response = await fetch(base + path, {
+    method: body === undefined ? 'GET' : 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = (await response.json()) as T & { error?: { code?: string; message?: string } };
+  if (!response.ok) {
     // A secondary service or an earlier request can fail while the current session is valid.
-    if(response.status===401&&path!=='/auth/login'&&path!=='/auth/me')window.dispatchEvent(new Event(sessionCheckEvent));
-    throw new ApiError(response.status,data.error?.code??'UNKNOWN',data.error?.message??'服务暂时不可用');
+    if (service === 'main' && response.status === 401 && path !== '/auth/login' && path !== '/auth/me')
+      window.dispatchEvent(new Event(sessionCheckEvent));
+    throw new ApiError(response.status, data.error?.code ?? code, data.error?.message ?? message);
   }
   return data;
 }

@@ -15,7 +15,6 @@ const placement=z.object({...base,entity:z.literal('placement'),archive_id:z.uui
 const white=z.object({...base,entity:z.literal('white_resource'),observation_id:z.uuid(),resource_id:z.uuid().nullable(),capacity:z.number().int().min(0).max(100000).nullable(),removed:z.boolean().default(false)}).strict();
 const need=z.object({...base,entity:z.literal('current_need'),current_need:z.string().max(5000)}).strict();
 export const overviewSaveInput=z.discriminatedUnion('entity',[resource,resourceDelete,gap,placement,white,need]);
-export type OverviewSaveInput=z.infer<typeof overviewSaveInput>;
 const tables={resource:'work_overview_resources',resource_delete:'work_overview_resources',gap:'work_overview_gaps',placement:'work_overview_placements'} as const;
 function present(row:Record<string,unknown>,entity:keyof typeof tables){const r={...row};if(entity==='resource'||entity==='resource_delete')return presentResource(row);if(entity==='placement'){r.resource_ids=JSON.parse(String(r.resource_ids_json));delete r.resource_ids_json;}if(entity==='gap')r.resolved=!!r.resolved;return r;}
 

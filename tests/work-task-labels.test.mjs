@@ -8,7 +8,7 @@ import {WorkTaskLabels} from '../app/server/work-task-labels.ts';
 import {Archives} from '../app/server/archives.ts';
 const input=(extra={})=>({title:'任务',purpose:'实际工作',delivery:'如实交付',deadline_at:'2099-01-01T00:00:00.000Z',request_id:uuid(),...extra});
 test('catalog reuses names, task labels do not change kind, OR filtering occurs before pagination',async t=>{
- const f=fixture();t.after(f.close);const labels=new WorkTaskLabels(f.env,f.actor,'mcp'),tasks=new WorkTasks(f.env,f.actor,'web');
+ const f=fixture();t.after(f.close);const labels=new WorkTaskLabels(f.env,f.actor),tasks=new WorkTasks(f.env,f.actor,'web');
  const request={name:'资料整理',request_id:uuid()},created=await labels.create(request);assert.deepEqual(await labels.create(request),{...created,replayed:true});assert.equal((await labels.create({name:' 资料整理 ',request_id:uuid()})).key,created.key);
  const audit=await labels.create({name:'人事审核',request_id:uuid()});assert.equal(audit.key,'audit');
  await tasks.create(input({labels:['cooperation'],priority:'P0'}));
@@ -20,7 +20,7 @@ test('catalog reuses names, task labels do not change kind, OR filtering occurs 
  assert.equal((await labels.list({query:'资料'})).labels[0].key,created.key);
 });
 test('catalog supports names beyond first page and does not leak imported deleted-only labels',async t=>{
- const f=fixture();t.after(f.close);const labels=new WorkTaskLabels(f.env,f.actor,'web'),tasks=new WorkTasks(f.env,f.actor,'mcp'),archives=new Archives(f.env,f.actor,'web');
+ const f=fixture();t.after(f.close);const labels=new WorkTaskLabels(f.env,f.actor),tasks=new WorkTasks(f.env,f.actor,'mcp'),archives=new Archives(f.env,f.actor,'web');
  for(let i=0;i<35;i++)await labels.create({name:'专项'+String(i).padStart(2,'0'),request_id:uuid()});
  const first=await labels.list({query:'专项',limit:30});assert.equal(first.labels.length,30);assert.equal(first.next_offset,30);assert.equal((await labels.list({query:'专项',offset:30})).labels.length,5);assert.equal((await labels.list({query:'专项34'})).labels.length,1);
  const a=await historicalArchive(f,archives,{type:'person',name:'隐藏对象',request_id:uuid()});await tasks.create(input({archive_id:a.id,labels:['历史隐藏标签']}));f.sqlite.prepare("UPDATE work_task_labels SET created_by=NULL WHERE key='历史隐藏标签'").run();f.sqlite.prepare('UPDATE archives SET deleted=1 WHERE id=?').run(a.id);

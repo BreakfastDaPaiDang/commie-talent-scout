@@ -3,7 +3,7 @@ import type { KnowledgeCategory } from "../../../app/shared/knowledge.ts";
 import type { ServiceContext } from './context.ts';
 import { getBranch, versionScopeFilter } from './records.ts';
 import { runCommand } from './command.ts';
-import { workspaceSchemas } from './inputs.ts';
+import { workspaceSchemas } from '../workspace-schemas.ts';
 export async function listCategories(context: ServiceContext, branchId = 'main', ids?: string[], scopeIds: string[] | null = null) {
   await getBranch(context, branchId);
   const documentScope = versionScopeFilter(scopeIds);

@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import {useEffect,useState} from 'react';
 import type {RecommendationAPI,RecommendationData,WorkRecommendation,RecommendationAcceptance,RecommendationEvidence} from '../shared/work-recommendations';
 import type {OverviewPerson} from '../shared/work-overview';
 

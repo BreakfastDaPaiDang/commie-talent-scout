@@ -1,11 +1,11 @@
-import React, {useEffect, useRef, useState, type FormEvent} from 'react';
+import  {useEffect, useRef, useState, type FormEvent} from 'react';
 import type {RemovalReviewSummary} from '../../shared/member-removal-review';
 import {RemovalReviewFields, RemovalReviewPanel} from '../../ui/MemberRemovalReview';
 import {api, ApiError} from '../api';
 import {PageError} from '../ConnectionPages';
 import {Modal, ModalActions} from '../Modal';
 import {avatarUrl} from '../AvatarEditor';
-import type {Observation} from '../../server/observations';
+import type {Observation} from '../../shared/observations';
 import {ObservationEvidencePicker} from '../ObservationEvidencePicker';
 
 export function MemberRemovalReview({id, name, version, onChanged}: {id: string; name: string; version: number; onChanged: () => void}) {

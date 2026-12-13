@@ -1,4 +1,4 @@
-import React,{type ReactNode} from 'react';
+import {type ReactNode} from 'react';
 import './tags.css';
 
 export type TagCatalogEntry={id:string;name:string;category_name?:string;color?:string;description:string;pending?:number;meta?:ReactNode;state?:string};

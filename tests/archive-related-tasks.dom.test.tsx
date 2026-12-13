@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
-import React,{act} from 'react';
+import {act} from 'react';
 import {createRoot} from 'react-dom/client';
 
 const id='b880c0af-ddb4-4005-9e7e-8e9b0e48dac1';
@@ -33,7 +33,7 @@ test('related tasks page through all owners and ignore a late open-list response
 
 test('related tasks pagination can retry a failed next page without dropping the first, and preserves a completed detail until explicitly closed',async()=>{
  const f=environment(),requests:string[]=[];let failed=false,completed=false,refreshes=0;
- globalThis.fetch=async(url,init)=>{const path=String(url);requests.push(path);
+ globalThis.fetch=async(url)=>{const path=String(url);requests.push(path);
   if(path.includes('/work-tasks?')){
    if(path.includes('offset=50')){if(!failed){failed=true;return Response.json({error:{message:'分页读取失败'}},{status:503});}return Response.json({tasks:[{...task,id:'other',title:'其他成员的任务',owner_id:'another',owner_name:'其他成员'}],next_offset:null});}
    return Response.json({tasks:completed?[]:[task],next_offset:completed?null:50});

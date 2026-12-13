@@ -12,7 +12,7 @@ export async function getTask(context: ServiceContext, id: string, version?: num
   if (version !== undefined && row.version !== version) throw new Failure(409, 'VERSION_CONFLICT', '工作任务已被更新，请刷新后重试');
   return row;
 }
-export function assertOpenTask(context: ServiceContext, task: Row) {
+export function assertOpenTask(task: Row) {
   if (task.status !== 'open') throw new Failure(409, 'TASK_NOT_OPEN', '只可操作开放中的任务');
 }
 export function commentTaskGuard(context: ServiceContext, key: string, taskId: string, openOnly = true) {

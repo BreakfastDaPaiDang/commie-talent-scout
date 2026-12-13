@@ -118,7 +118,6 @@ html[data-theme=night] .wo-main .wo-segment :is(em,.wo-segment-note) {color:inhe
 /* Let the thumb centre reach both endpoints despite the global input width cap. */
 .wo-prediction .wo-forecast-axis input {z-index:1;max-width:none}
 html[data-theme=night] .wo-forecast-axis input {background:transparent}
-.statistics-report .wo-prediction .wo-forecast-chart {height:auto}
 .wo-forecast-ticks {position:relative;margin-top:16px;height:36px}
 .wo-forecast-ticks button {
   position:absolute;top:0;transform:translateX(-50%);border:0;background:transparent;padding:4px 0;min-height:30px;

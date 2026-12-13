@@ -29,7 +29,7 @@ export type KnowledgeIdentity={id:string;name:string;kind:'member'|'guest';can_w
 export type KnowledgeReviewDocument={document_id:string;title:string;tags:{id:string;name:string;pending?:number}[];deleted:boolean};
 export type KnowledgeSubmission={id:string;branch_id:string;head_id:string;document_id:string;state:'open'|'merged';published_directly?:boolean;version_id?:string};
 export type KnowledgeDiff={document_id:string;base:KnowledgeVersion|null;current:KnowledgeVersion|null;proposed:KnowledgeVersion;conflict:boolean};
-export type KnowledgeApi={read<T=any>(path:string):Promise<T>;write<T=any>(path:string,body:Record<string,unknown>):Promise<T>};
+export type KnowledgeApi={read<T=unknown>(path:string):Promise<T>;write<T=unknown>(path:string,body:Record<string,unknown>):Promise<T>};
 
 export function knowledgeDocumentPath(documentId: string, branchId = 'main', versionId?: string) {
  const params = new URLSearchParams({document: documentId});

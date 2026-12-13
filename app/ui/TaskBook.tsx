@@ -1,5 +1,5 @@
 import {ShareLink} from './ShareLink';
-import React, {type ReactNode} from 'react';
+import  {type ReactNode} from 'react';
 import {Icon} from './icons';
 import type {TaskProcessingState} from '../rules/task-book';
 import './task-book.css';

@@ -1,4 +1,3 @@
-import React from 'react';
 import './whale-home.css';
 
 export const whaleEntrances=[

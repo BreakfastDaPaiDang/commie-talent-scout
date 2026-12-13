@@ -93,7 +93,7 @@ export function KnowledgeEditor({
     setError('');
     try {
       if (!progress.current) {
-        const b = await api.write('/branches', {
+        const b = await api.write<{id:string;version:number}>('/branches', {
           name: fields.title.slice(0, 58) + ' · ' + crypto.randomUUID().slice(0, 6),
           visibility: 'private'
         });
@@ -104,7 +104,7 @@ export function KnowledgeEditor({
         };
       }
       const working = progress.current!,
-        result = await api.write('/documents', {
+        result = await api.write<{id:string;version:number}>('/documents', {
           branch_id: working.id,
           expected_version: working.version,
           ...(working.documentId ? {

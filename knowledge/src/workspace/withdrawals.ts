@@ -4,7 +4,7 @@ import { KnowledgeError, uid } from '../types.ts';
 import { prepareCategoryChanges } from './categories.ts';
 import { runCommand } from './command.ts';
 import type { ServiceContext } from './context.ts';
-import { workspaceSchemas } from './inputs.ts';
+import { workspaceSchemas } from '../workspace-schemas.ts';
 import { inheritDocumentScopes } from './document-scopes.ts';
 import { getMergeRequest } from './review-queries.ts';
 

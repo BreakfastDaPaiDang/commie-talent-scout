@@ -17,7 +17,7 @@ export async function addTaskComment(context: ServiceContext, input: unknown) {
     }
   }, async () => {
     const task = await getTask(context, a.task_id);
-    assertOpenTask(context, task);
+    assertOpenTask(task);
     await validateReferences(context, task, a.references);
     const id = uid(),
       at = now(),
@@ -59,7 +59,7 @@ export async function editTaskComment(context: ServiceContext, input: unknown) {
     const row = await context.stmt('SELECT * FROM work_task_comments WHERE id=?', a.id).first<CommentRow>();
     if (!row) throw new Failure(404, 'NOT_FOUND', '评论不存在');
     const task = await getTask(context, row.task_id);
-    assertOpenTask(context, task);
+    assertOpenTask(task);
     if (row.deleted_at) throw new Failure(409, 'COMMENT_DELETED', '已删除评论请先恢复');
     if (context.actor.role !== 'admin' && row.author_id !== context.actor.id) throw new Failure(403, 'COMMENT_AUTHOR_REQUIRED', '只有评论作者或管理员可以修改评论');
     if (row.version !== a.expected_version) throw new Failure(409, 'VERSION_CONFLICT', '评论已被更新，请刷新后重试');
@@ -112,7 +112,7 @@ export async function deleteTaskComment(context: ServiceContext, input: unknown)
     const row = await context.stmt('SELECT * FROM work_task_comments WHERE id=?', a.id).first<CommentRow>();
     if (!row) throw new Failure(404, 'NOT_FOUND', '评论不存在');
     const task = await getTask(context, row.task_id);
-    assertOpenTask(context, task);
+    assertOpenTask(task);
     if (row.deleted_at) return {
       result: {
         id: row.id,
@@ -160,7 +160,7 @@ export async function restoreTaskComment(context: ServiceContext, input: unknown
     const row = await context.stmt('SELECT * FROM work_task_comments WHERE id=?', a.id).first<CommentRow>();
     if (!row) throw new Failure(404, 'NOT_FOUND', '评论不存在');
     const task = await getTask(context, row.task_id);
-    assertOpenTask(context, task);
+    assertOpenTask(task);
     if (!row.deleted_at) return {
       result: {
         id: row.id,

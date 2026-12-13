@@ -1,10 +1,10 @@
 import {WorkRecommendations} from './WorkRecommendations';
 import type {RecommendationAPI} from '../shared/work-recommendations';
-import React,{useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {OverviewPerson,ExperienceSegment,WorkOverviewData,WhiteResource} from '../shared/work-overview';
 import {WorkOverviewPlacement} from './WorkOverviewPlacement';
 import {experienceLabel} from '../shared/work-overview';
-import type {OverviewSave} from './WorkOverview';
+import type {OverviewSave} from '../shared/work-overview';
 
 export type ObservationDraft={archive_id:string;body:string;occurred_at:string|null};
 const date=(s:string)=>new Date(s).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric',timeZone:'Asia/Shanghai'});

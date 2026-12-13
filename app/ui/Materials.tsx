@@ -1,6 +1,6 @@
-import React,{useRef,useState,type FormEvent,type ReactNode} from 'react';
+import {useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {Icon} from './icons';
-import type {MaterialInfo,MaterialCapacity} from '../server/materials';
+import type {MaterialInfo,MaterialCapacity} from '../shared/materials';
 import './materials.css';
 
 export function fileSize(bytes:number){if(bytes<1000)return `${bytes} B`;if(bytes<1_000_000)return `${(bytes/1000).toFixed(1)} KB`;if(bytes<1_000_000_000)return `${(bytes/1_000_000).toFixed(bytes%1_000_000?1:0)} MB`;return `${(bytes/1_000_000_000).toFixed(2)} GB`;}

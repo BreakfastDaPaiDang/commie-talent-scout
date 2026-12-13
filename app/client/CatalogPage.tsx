@@ -1,4 +1,4 @@
-import React,{useEffect,useState} from 'react';
+import {useEffect,useState} from 'react';
 import {CatalogWorkspace,type CatalogApi} from '../ui/CatalogWorkspace';
 import {catalogRead,catalogWrite,catalogUpload} from './catalog-api';
 import type {CatalogIdentity} from '../shared/catalog';

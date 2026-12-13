@@ -1,4 +1,4 @@
-import React,{useEffect,useId,useRef,useState} from 'react';
+import {useEffect,useId,useRef,useState} from 'react';
 import './task-label-picker.css';
 export type TaskLabelOption={key:string;name:string;usage_count?:number};
 export type TaskLabelPage={labels:TaskLabelOption[];next_offset:number|null};

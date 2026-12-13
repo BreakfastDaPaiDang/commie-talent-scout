@@ -16,7 +16,6 @@ import * as discussions from './workspace/discussions.ts';
 import { listDocumentActivity } from './workspace/document-activity.ts';
 import { createWorkspaceContext, type ServiceContext } from './workspace/context.ts';
 // Stable HTTP/MCP adapter. Commands keep their original atomic batch boundary.
-export { workspaceSchemas } from './workspace/inputs.ts';
 export class KnowledgeWorkspace {
   private readonly context: ServiceContext;
   constructor(readonly db: D1Database, readonly actor: CatalogActor, readonly clock: () => string = now, showPendingTags = true) {
@@ -199,3 +198,5 @@ export class KnowledgeWorkspace {
     return listDocumentActivity(this.context, target, cursor);
   }
 }
+
+export type {DocumentReferenceContext} from './workspace/documents.ts';

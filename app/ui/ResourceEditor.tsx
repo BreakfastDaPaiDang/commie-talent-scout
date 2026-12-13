@@ -1,4 +1,4 @@
-import React,{useRef,useState,type ReactNode} from 'react';
+import {useRef,useState,type ReactNode} from 'react';
 import {Modal,ModalActions} from './Modal';
 import {resourcePurposes,type Resource,type ResourceSave} from '../shared/resources';
 import './resources.css';

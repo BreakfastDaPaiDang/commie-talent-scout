@@ -2,7 +2,7 @@ import {VotingProgress,votingStatus} from '../ui/VotingRights';
 import type {VotingRecord} from '../shared/voting';
 import {TabList} from '../ui/Workspace';
 import {AvatarEditor,avatarUrl} from './AvatarEditor';
-import React,{useEffect,useRef,useState,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {api,type Member} from './api';
 import {PageError} from './ConnectionPages';
 import {Avatar} from './Avatar';

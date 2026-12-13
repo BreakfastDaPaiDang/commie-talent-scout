@@ -2,7 +2,7 @@ import {Hono} from 'hono';
 import {bodyLimit} from 'hono/body-limit';
 import {ZodError} from 'zod';
 import {authenticate} from './identity.ts';
-import {Knowledge,expire} from './service.ts';
+import {Knowledge} from './service.ts';
 import {handleMcp,guide} from './mcp.ts';
 import {KnowledgeError,type Env,type Identity} from './types.ts';
 import {catalogApp} from './catalog-http.ts';

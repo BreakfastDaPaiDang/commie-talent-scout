@@ -1,4 +1,4 @@
-import React,{useEffect,useState,type FormEvent} from 'react';
+import {useEffect,useState,type FormEvent} from 'react';
 import {api,type Member} from './api';
 import {Avatar} from './Avatar';
 import {Modal,ModalActions} from './Modal';
