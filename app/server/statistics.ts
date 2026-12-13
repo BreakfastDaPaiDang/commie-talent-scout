@@ -13,7 +13,7 @@ export const statisticsInput = z.object({
 
 export async function statistics(env: Env, actor: Actor, input: Record<string, string>,options:{asOf?:string}={}): Promise<StatisticsResult> {
   const q = statisticsInput.parse({...defaultStatisticsQuery(), ...input});
-  // Closed archives use their frozen bindings, as in TagState.summaries. Hidden
+  // Closed archives use their frozen bindings, as in tagSummarySql. Hidden
   // evidence must not reveal the existence of a tag through aggregate counts.
   const labels = `source AS (
     SELECT b.archive_id,${bindingJson} data_json FROM archives a JOIN archive_tags b ON b.archive_id=a.id

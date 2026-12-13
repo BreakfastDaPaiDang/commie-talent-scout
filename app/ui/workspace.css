@@ -1565,3 +1565,5 @@
 
 /* Shared, prominent Agent entry in desktop and mobile navigation. */
 .topbar-tools .agent-nav,.mobile-menu .agent-nav{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 12px;border:1px solid #ff8f7c;border-radius:5px;background:#c9362f;color:#fff;font-size:15px;font-weight:650;line-height:1.4;box-shadow:0 1px 0 #ffb19b inset;cursor:pointer}.topbar-tools .agent-nav:hover,.topbar-tools .agent-nav.active,.mobile-menu .agent-nav:hover,.mobile-menu .agent-nav.active{background:#eb4438;color:#fff;border-color:#ffbd99}.agent-nav:focus-visible{outline:2px solid #ffd76c;outline-offset:4px}.mobile-menu .agent-nav{min-height:44px}
+@media(max-width:600px){.topbar .primary-nav:has(>button:nth-child(6)){gap:4px;justify-content:space-between;max-width:100%}.topbar .primary-nav:has(>button:nth-child(6))>button{font-size:clamp(14px,4.7vw,18px)}}
+@media(min-width:601px) and (max-width:1500px){.topbar .primary-nav:has(>button:nth-child(6)){gap:clamp(16px,2vw,28px)}}

@@ -4,7 +4,7 @@ type Read = { path: string; controller: AbortController; result: Promise<Preview
 let pending: Read | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-// A single, one-use GET. No cross-navigation cache and no persistent account data.
+// Hand a speculative GET to its destination once, only for the same viewer and filters.
 export function discardFirstPage() {
   clearTimeout(timer);
   pending?.controller.abort();

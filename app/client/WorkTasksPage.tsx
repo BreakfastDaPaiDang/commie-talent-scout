@@ -3,18 +3,30 @@ import { useTaskList } from './work-tasks/useTaskList';
 import { TaskLabels } from "./TaskLabels";
 import { taskMatchesLabels } from "../rules/task-labels";
 import { compareTaskBook, personalTaskCompletions } from "../rules/task-book";
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useMemo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type Member } from "./api";
 import { PageError } from "./ConnectionPages";
 import { Icon } from "../ui/icons";
 import { ArchiveHead } from "../ui/Workspace";
 import { TaskCompletionRecord, TaskBookLayout } from "../ui/TaskBook";
-import { type ArchivePreview } from '../shared/work-tasks';
+import { type Task, type ArchivePreview } from '../shared/work-tasks';
 import { priorityFirst, taskStage } from './work-tasks/presentation';
 import { CreateTask } from './work-tasks/TaskCreation';
 import { TaskIndexItem, TaskRecommendation } from './work-tasks/TaskCards';
 import { TaskScene } from './work-tasks/TaskDetail';
 import { BoardHall } from './work-tasks/TaskBoard';
+const BookRow = memo(function BookRow({ task, actor, selected, onSelect, onDismiss }: {
+  task: Task;
+  actor: Member;
+  selected: boolean;
+  minute: number;
+  onSelect: (id: string) => void;
+  onDismiss: (key: string) => void;
+}) {
+  return <TaskIndexItem task={task} actor={actor} selected={selected}
+    onSelect={() => onSelect(task.id)} onDismiss={() => onDismiss(task.id + ':' + task.version)} />;
+});
+
 export function WorkTasksPage({
   actor,
   onOpenArchive
@@ -27,6 +39,7 @@ export function WorkTasksPage({
   const {
     tasks,
     ready,
+    partial,
     completions: totals,
     loading,
     error,
@@ -64,28 +77,28 @@ export function WorkTasksPage({
     const timer = window.setInterval(() => setClock(Date.now()), 60000);
     return () => window.clearInterval(timer);
   }, []);
-  const [, setClock] = useState(Date.now());
+  const [clock, setClock] = useState(Date.now());
   const selectedTask = tasks.find(task => task.id === selectedId) ?? searchTasks?.find(task => task.id === selectedId) ?? null;
-  const updateSelection = (id: string | null) => {
+  const updateSelection = useCallback((id: string | null) => {
     setSelectedId(id);
     const params = new URLSearchParams(location.search);
     if (id) params.set('task', id);else params.delete('task');
     history.pushState(null, '', location.pathname + (params.size ? '?' + params.toString() : ''));
-  };
-  const personal = (searchTasks ?? tasks).filter(task => {
+  }, []);
+  const personal = useMemo(() => view === 'hall' ? [] : (searchTasks ?? tasks).filter(task => {
     if (task.status === 'completed' || (task.status === 'expired' || task.status === 'cancelled') && dismissed.includes(task.id + ':' + task.version)) return false;
     return task.status === 'open' ? task.owner_id === actor.id || task.owner_id === null : task.owner_id === actor.id || task.created_by === actor.id;
-  });
-  const completions = totals ?? personalTaskCompletions(tasks, actor.id);
-  const visiblePersonal = personal.filter(task => listStatus === 'all' || taskStage(task) === listStatus).filter(task => taskMatchesLabels(task.label_keys ?? [task.kind], listLabel)).sort(compareTaskBook);
-  const dismiss = (id: string) => setDismissed(current => {
+  }), [tasks, searchTasks, actor.id, dismissed, view]);
+  const completions = useMemo(() => totals ?? personalTaskCompletions(tasks, actor.id), [tasks, totals, actor.id, clock]);
+  const visiblePersonal = useMemo(() => personal.filter(task => listStatus === 'all' || taskStage(task) === listStatus).filter(task => taskMatchesLabels(task.label_keys ?? [task.kind], listLabel)).sort(compareTaskBook), [personal, listStatus, listLabel]);
+  const dismiss = useCallback((id: string) => setDismissed(current => {
     const next = [...new Set([...current, id])];
     try {
       localStorage.setItem(`task-book-dismissed:${actor.id}`, JSON.stringify(next));
     } catch {}
     return next;
-  });
-  const recommendationPool = personal.filter(task => task.status === 'open' && !task.owner_id).sort(priorityFirst);
+  }), [actor.id]);
+  const recommendationPool = useMemo(() => personal.filter(task => task.status === 'open' && !task.owner_id).sort(priorityFirst), [personal]);
   const [recommendationIndex, setRecommendationIndex] = useState(0);
   const recommendation = recommendationPool.length ? recommendationPool[recommendationIndex % recommendationPool.length] ?? null : null;
   return <main ref={workspace} className="account-content work-tasks-page task-workspace"><div className="task-workspace-head"><ArchiveHead label="任务" count="" query={query} onQuery={value => {
@@ -99,15 +112,15 @@ export function WorkTasksPage({
         setView('hall');
         updateSelection(null);
       }}>看板大厅</button></nav>
- <PageError error={searchError} />{searching && <p role="status">正在搜索任务…</p>}
+ <PageError error={searchError} />{searching ? <p role="status">正在搜索任务…</p> : partial && <p role="status">正在加载其余任务…</p>}
  {selectedId && !loading && !error && !selectedTask && <p className="form-error" role="alert">该任务不存在或当前不可见。<button className="text-button" onClick={() => updateSelection(null)}>返回任务簿</button></p>}
  {view === 'hall' ? <><PageError error={error} retry={() => void load()} />{loading && !ready ? <p role="status">正在读取任务…</p> : <BoardHall closedRange={closedRange} setClosedRange={setClosedRange} tasks={tasks} searchTasks={searchTasks} actor={actor} selectedTask={selectedTask} onSelect={updateSelection} onChanged={refresh} onOpenArchive={onOpenArchive} />}</> : <><PageError error={error} retry={() => void load()} />{loading && !ready ? <p role="status">正在读取任务…</p> : <TaskBookLayout selected={!!selectedTask} left={<>
- <section className="task-index-panel" aria-label="任务簿"><div className="task-book-toolbar"><strong>我的任务</strong><small>（{personal.length}）</small><div className="task-book-controls"><button aria-expanded={filtersOpen} onClick={() => setFiltersOpen(v => !v)}><Icon name="filter" size={16} />{listStatus !== 'all' || listLabel.length > 0 ? '已筛选' : '筛选'}</button><button aria-label="刷新任务" title="刷新任务" disabled={loading} onClick={refresh}><Icon name="history" size={17} /></button></div></div>
+ <section className="task-index-panel" aria-label="任务簿"><div className="task-book-toolbar"><strong>我的任务</strong><small>（{personal.length}{partial || searching ? '＋' : ''}）</small><div className="task-book-controls"><button aria-expanded={filtersOpen} onClick={() => setFiltersOpen(v => !v)}><Icon name="filter" size={16} />{listStatus !== 'all' || listLabel.length > 0 ? '已筛选' : '筛选'}</button><button aria-label="刷新任务" title="刷新任务" disabled={loading} onClick={refresh}><Icon name="history" size={17} /></button></div></div>
  {filtersOpen && <div className="task-book-filters"><label>状态<select aria-label="任务状态" value={listStatus} onChange={e => setListStatus(e.target.value)}><option value="all">全部状态</option><option value="failed">未完成关闭</option><option value="ready">待提交</option><option value="active">进行中</option><option value="waiting">待接取</option><option value="cancelled">已取消</option></select></label><TaskLabels filter value={listLabel} onChange={setListLabel} /><button className="text-button" onClick={() => {
               setListStatus('all');
               setListLabel([]);
             }}>清除</button></div>}
- <div className="task-index">{visiblePersonal.length ? visiblePersonal.map(task => <TaskIndexItem key={task.id} task={task} actor={actor} selected={selectedId === task.id} onSelect={() => updateSelection(task.id)} onDismiss={() => dismiss(task.id + ':' + task.version)} />) : <p className="task-index-empty">{query.trim() ? '没有匹配的任务' : '暂时没有需要处理的任务'}</p>}</div></section>
+ <div className="task-index">{visiblePersonal.length ? visiblePersonal.map(task => <BookRow key={task.id} task={task} actor={actor} minute={Math.floor(clock / 60000)} selected={selectedId === task.id} onSelect={updateSelection} onDismiss={dismiss} />) : <p className="task-index-empty">{partial || searching ? null : query.trim() ? '没有匹配的任务' : '暂时没有需要处理的任务'}</p>}</div></section>
  <TaskCompletionRecord {...completions} />
  <TaskRecommendation listed={visiblePersonal.some(task => task.id === recommendation?.id)} task={recommendation} onSelect={updateSelection} onRefresh={recommendationPool.length > 1 ? () => setRecommendationIndex(index => index + 1) : undefined} />
  </>} detail={selectedTask ? <div className="task-detail-column"><button className="text-button task-detail-back" onClick={() => updateSelection(null)}><Icon name="back" size={16} />返回任务簿</button><TaskScene key={selectedTask.id} task={selectedTask} actor={actor} onChanged={refresh} onOpenArchive={onOpenArchive} /></div> : <aside className="task-scene-empty">{visiblePersonal.length>0 && <h2>选择一项任务</h2>}</aside>} />}</>}

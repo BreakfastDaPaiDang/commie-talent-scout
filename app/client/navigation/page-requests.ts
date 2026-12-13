@@ -1,4 +1,4 @@
-import { api, type Member } from '../api';
+import { requestJson, type Member } from '../api';
 import { prepareFirstPage, takeFirstPage } from '../first-page';
 import { defaults, preferences } from '../archives/preferences';
 import type { Kind, Preference } from '../archives/types';
@@ -38,6 +38,7 @@ export function tasksPath(book: boolean, offset: number, query: string, selected
   return (
     '/work-tasks?' +
     new URLSearchParams({
+      compact: '1',
       scope: 'all',
       state: 'all',
       limit: '100',
@@ -50,16 +51,20 @@ export function tasksPath(book: boolean, offset: number, query: string, selected
 }
 
 export function prepareRoute(path: string, actor?: Member, selected?: string | null) {
-  if (path !== '/members' && path !== '/tasks') return;
-  const url =
-    path === '/members'
-      ? archiveRowsPath('person', 'members', false, actor ? preferences(`cts:${actor.id}:person:社员`) : defaults, 30)
-      : tasksPath(true, 0, '', selected);
-  prepareFirstPage(url, (signal) => api(url, undefined, signal));
+  let url: string;
+  if (path === '/tasks') {
+    url = tasksPath(true, 0, '', selected);
+  } else if (path === '/members' || path === '/people' || path === '/organizations') {
+    const type = path === '/organizations' ? 'org' : 'person';
+    const scope = path === '/members' ? 'members' : type === 'org' ? 'all' : 'external';
+    const pref = actor ? preferences(`cts:${actor.id}:${type}:${scope === 'members' ? '社员' : 'archives'}`) : defaults;
+    url = archiveRowsPath(type, scope, false, pref, 30);
+  } else return;
+  prepareFirstPage(url, (signal) => requestJson('main', url, undefined, signal, 'preload'));
 }
 
-export async function readPage<T>(url: string, signal: AbortSignal, actor?: Member): Promise<T> {
+export async function readPage<T>(url: string, signal: AbortSignal, actor?: Member, revalidate = !!actor): Promise<T> {
   const result = actor && (await takeFirstPage<T>(url, actor, signal));
   signal.throwIfAborted();
-  return result ?? api<T>(url, undefined, signal);
+  return result ?? requestJson<T>('main', url, undefined, signal, revalidate ? 'revalidate' : undefined);
 }

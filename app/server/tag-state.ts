@@ -66,13 +66,6 @@ export class TagState {
   const rows=await this.env.DB.prepare(`WITH source AS (${source}), visible AS (SELECT data_json FROM source WHERE ${evidenceVisibilitySql("json_extract(data_json,'$.evidence')")}), ranked AS (SELECT data_json,count(*) OVER() total,max(json_extract(data_json,'$.focus')) OVER() any_focus FROM visible) SELECT json_extract(data_json,'$.tag_id') tag_id,json_extract(data_json,'$.category_name') category_name,json_extract(data_json,'$.name') name,json_extract(data_json,'$.color') color,json_extract(data_json,'$.focus') focus,total FROM ranked WHERE any_focus=0 OR json_extract(data_json,'$.focus')>0 ORDER BY focus,category_name,name,tag_id LIMIT 3`).bind(archiveId,...(closed?[snapshotVersion??0]:[]),this.actor.id,this.actor.role).all<TagLabel&{total:number}>();
   return {tags:rows.results.map(({total:_,...t})=>t),total:rows.results[0]?.total??0};
  }
- async summaries(ids:string[]){
-  const result=new Map<string,{tags:TagLabel[];total:number}>();if(!ids.length)return result;
-  const rows=await this.env.DB.prepare(`SELECT a.id,${tagSummarySql} summary FROM archives a
-   WHERE a.id IN (SELECT value FROM json_each(?))`).bind(this.actor.id,this.actor.role,JSON.stringify(ids)).all<{id:string;summary:string}>();
-  for(const {id,summary} of rows.results)result.set(id,JSON.parse(summary));
-  return result;
- }
  snapshot(archiveId:string,version:number){return this.env.DB.prepare(`INSERT INTO archive_tag_snapshots(archive_id,close_version,tag_id,data_json) SELECT b.archive_id,?,b.tag_id,${bindingJson} FROM archive_tags b JOIN tags t ON t.id=b.tag_id JOIN tag_categories c ON c.id=t.category_id WHERE b.archive_id=?`).bind(version,archiveId);}
  async validateEvidence(evidence:Evidence[],archiveId:string,requireRead:boolean){
   for(const e of evidence){if(!e.observation_id)continue;

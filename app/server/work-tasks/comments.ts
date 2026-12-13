@@ -2,7 +2,7 @@ import { command } from "../commands.ts";
 import { Failure, now, uid } from "../types.ts";
 import type { ServiceContext } from './context.ts';
 import { getTask, assertOpenTask, commentTaskGuard } from './records.ts';
-import { validateReferences, referenceGuard, visibleReference } from './references.ts';
+import { validateReferences, referenceGuard, referenceLookup } from './references.ts';
 import { workTaskCommentCreateInput, workTaskCommentEditInput, workTaskCommentDeleteInput, workTaskCommentRestoreInput } from './inputs.ts';
 import { type CommentRow } from './model.ts';
 export async function addTaskComment(context: ServiceContext, input: unknown) {
@@ -71,7 +71,8 @@ export async function editTaskComment(context: ServiceContext, input: unknown) {
         observation_id: string;
         content_version: number;
       }[];
-    for (const reference of oldReferences) if (!(await visibleReference(context, task, reference))) hiddenReferences.push(reference);
+    const resolve = await referenceLookup(context, task, oldReferences);
+    for (const reference of oldReferences) if (!resolve([reference]).length) hiddenReferences.push(reference);
     const requestedReferences = a.references ?? oldReferences.filter(reference => !hiddenReferences.some(hidden => hidden.observation_id === reference.observation_id && hidden.content_version === reference.content_version));
     await validateReferences(context, task, requestedReferences);
     const references = [...new Map([...requestedReferences, ...hiddenReferences].map(reference => [`${reference.observation_id}:${reference.content_version}`, reference])).values()];

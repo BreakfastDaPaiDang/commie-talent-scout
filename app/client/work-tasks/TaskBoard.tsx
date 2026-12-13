@@ -2,7 +2,7 @@ import type { ClosedRange } from './queries';
 import { TaskLabels } from '../TaskLabels';
 import { taskMatchesLabels } from '../../rules/task-labels';
 import { monthStartInBeijing } from '../../rules/task-book';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { type Member } from '../api';
 import { ScopeToolbar } from '../../ui/Workspace';
 import { TaskBoardColumn, TaskBoardCard, type TaskStage } from '../../ui/TaskBook';
@@ -52,37 +52,41 @@ export function BoardHall({
     [priorityFilter, setPriorityFilter] = useState('all'),
     [sort, setSort] = useState<'priority' | 'updated' | 'deadline'>('priority'),
     [filtersOpen, setFiltersOpen] = useState(false);
-  const start = monthStartInBeijing(),
-    closedCutoff = Date.now() - Number(closedRange) * 86400000,
-    monthTasks = tasks.filter((task) => Date.parse(task.updated_at ?? task.created_at) >= start);
-  // The hall is an operational view: all open work remains visible, while
-  // closed history is intentionally bounded to keep the default view useful.
-  const source = (searchTasks ?? tasks).filter(
-    (task) =>
-      task.status === 'open' ||
-      closedRange === 'all' ||
-      (!!task.closed_at && Date.parse(task.closed_at) >= closedCutoff),
-  );
-  const filtered = source
-    .filter(
+  const minute = Math.floor(Date.now() / 60_000);
+  const { monthTasks, monthCompleted, overdue, waiting, active, closed } = useMemo(() => {
+    const start = monthStartInBeijing(),
+      closedCutoff = Date.now() - Number(closedRange) * 86400000,
+      monthTasks = tasks.filter((task) => Date.parse(task.updated_at ?? task.created_at) >= start);
+    // The hall is an operational view: all open work remains visible, while
+    // closed history is intentionally bounded to keep the default view useful.
+    const source = (searchTasks ?? tasks).filter(
       (task) =>
-        taskMatchesLabels(task.label_keys ?? [task.kind], labelFilter) &&
-        (priorityFilter === 'all' || task.priority === priorityFilter),
-    )
-    .sort((a, b) =>
-      sort === 'priority'
-        ? priorityFirst(a, b)
-        : sort === 'updated'
-          ? recentlyUpdated(a, b)
-          : Date.parse(a.deadline_at) - Date.parse(b.deadline_at) || recentlyUpdated(a, b),
+        task.status === 'open' ||
+        closedRange === 'all' ||
+        (!!task.closed_at && Date.parse(task.closed_at) >= closedCutoff),
     );
-  const waiting = filtered.filter((task) => task.status === 'open' && !task.owner_id),
-    active = filtered.filter((task) => task.status === 'open' && !!task.owner_id),
-    closed = filtered.filter((task) => task.status !== 'open');
-  const monthCompleted = monthTasks.filter(
-    (task) => task.status === 'completed' && task.completed_at && Date.parse(task.completed_at) >= start,
-  ).length;
-  const overdue = tasks.filter((task) => task.status === 'open' && Date.parse(task.deadline_at) <= Date.now()).length;
+    const filtered = source
+      .filter(
+        (task) =>
+          taskMatchesLabels(task.label_keys ?? [task.kind], labelFilter) &&
+          (priorityFilter === 'all' || task.priority === priorityFilter),
+      )
+      .sort((a, b) =>
+        sort === 'priority'
+          ? priorityFirst(a, b)
+          : sort === 'updated'
+            ? recentlyUpdated(a, b)
+            : Date.parse(a.deadline_at) - Date.parse(b.deadline_at) || recentlyUpdated(a, b),
+      );
+    const waiting = filtered.filter((task) => task.status === 'open' && !task.owner_id),
+      active = filtered.filter((task) => task.status === 'open' && !!task.owner_id),
+      closed = filtered.filter((task) => task.status !== 'open');
+    const monthCompleted = monthTasks.filter(
+      (task) => task.status === 'completed' && task.completed_at && Date.parse(task.completed_at) >= start,
+    ).length;
+    const overdue = tasks.filter((task) => task.status === 'open' && Date.parse(task.deadline_at) <= Date.now()).length;
+    return { monthTasks, monthCompleted, overdue, waiting, active, closed };
+  }, [tasks, searchTasks, closedRange, labelFilter, priorityFilter, sort, minute]);
   const column = (stage: TaskStage, title: string, subtitle: string, rows: Task[]) => (
     <TaskBoardColumn stage={stage} title={title} subtitle={subtitle} count={rows.length}>
       {rows.length ? (

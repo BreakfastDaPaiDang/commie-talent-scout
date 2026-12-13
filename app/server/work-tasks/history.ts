@@ -1,7 +1,7 @@
 import { Failure } from "../types.ts";
 import { Archives } from "../archives.ts";
 import type { ServiceContext } from './context.ts';
-import { visibleReference } from './references.ts';
+import { referenceLookup, type TaskReference } from './references.ts';
 import { getTask } from './records.ts';
 import { workTaskHistoryInput } from './inputs.ts';
 import { type Row, type CommentRow, type CommentVersionRow } from './model.ts';
@@ -14,29 +14,20 @@ export async function presentTaskComments(context: ServiceContext, task: Row, ro
     list.push(version);
     versionsByComment.set(version.comment_id, list);
   }
+  const refsByRow = new Map<CommentRow | CommentVersionRow, TaskReference[]>();
+  for (const row of [...rows, ...versionRows.results]) {
+    refsByRow.set(row, JSON.parse(row.references_json || '[]'));
+  }
+  const resolve = await referenceLookup(context, task, [...refsByRow.values()].flat());
   const result = [];
   for (const row of rows) {
-    const refs = JSON.parse(row.references_json || '[]') as {
-      observation_id: string;
-      content_version: number;
-    }[];
-    const visible = [];
-    for (const reference of refs) {
-      const current = await visibleReference(context, task, reference);
-      if (current) visible.push(current);
-    }
+    const refs = refsByRow.get(row)!;
+    const visible = resolve(refs);
     const canSeeDeleted = !row.deleted_at || row.author_id === context.actor.id || context.actor.role === 'admin';
     const history = [];
     for (const version of versionsByComment.get(row.id) ?? []) {
-      const versionRefs = JSON.parse(version.references_json || '[]') as {
-          observation_id: string;
-          content_version: number;
-        }[],
-        visibleVersionRefs = [];
-      for (const reference of versionRefs) {
-        const current = await visibleReference(context, task, reference);
-        if (current) visibleVersionRefs.push(current);
-      }
+      const versionRefs = refsByRow.get(version)!;
+      const visibleVersionRefs = resolve(versionRefs);
       history.push({
         version: version.version,
         body: canSeeDeleted ? version.body : null,
@@ -71,6 +62,12 @@ export async function readTaskHistory(context: ServiceContext, input: unknown) {
   const a = workTaskHistoryInput.parse(input),
     task = await getTask(context, a.id);
   if (task.archive_id) await new Archives(context.env, context.actor, context.source).get(task.archive_id);
+  return readAuthorizedHistory(context, task, a);
+}
+
+// The standalone history endpoint and detail endpoint each verify archive access first.
+export async function readAuthorizedHistory(context: ServiceContext, task: Row, input: {section: 'comments' | 'events'; cursor?: string; limit?: number}) {
+  const a = workTaskHistoryInput.parse({ ...input, id: task.id });
   let before = Number.MAX_SAFE_INTEGER;
   if (a.cursor) {
     try {
@@ -91,31 +88,27 @@ export async function readTaskHistory(context: ServiceContext, input: unknown) {
       section: a.section,
       before: page.at(-1)!.position
     })) : null;
-  const items = comments ? await presentTaskComments(context, task, page as unknown as CommentRow[]) : await Promise.all(page.map(async ({
-    position,
-    ...event
-  }) => {
-    const references = [];
-    let restricted = false;
+  const items = comments
+    ? await presentTaskComments(context, task, page as unknown as CommentRow[])
+    : await presentTaskEvents(context, task, page);
+  return { section: a.section, items, next_cursor };
+}
+
+async function presentTaskEvents(context: ServiceContext, task: Row, page: Record<string, unknown>[]) {
+  const events = page.map(({ position, ...event }) => {
+    const refs: TaskReference[] = [];
     for (const field of ['before_json', 'after_json']) {
       if (!event[field]) continue;
       const snapshot = JSON.parse(String(event[field]));
-      for (const reference of snapshot.result_references ?? []) {
-        const visible = await visibleReference(context, task, reference);
-        if (visible) references.push(visible);else restricted = true;
-      }
+      refs.push(...(snapshot.result_references ?? []));
       delete snapshot.result_references;
       event[field] = JSON.stringify(snapshot);
     }
-    return {
-      ...event,
-      references,
-      references_restricted: restricted
-    };
-  }));
-  return {
-    section: a.section,
-    items,
-    next_cursor
-  };
+    return { event, refs };
+  });
+  const resolve = await referenceLookup(context, task, events.flatMap(e => e.refs));
+  return events.map(({ event, refs }) => {
+    const references = resolve(refs);
+    return { ...event, references, references_restricted: references.length !== refs.length };
+  });
 }
