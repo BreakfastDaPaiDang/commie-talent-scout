@@ -1,8 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import { monthStartInBeijing } from '../../rules/task-book';
+import { useEffect, useRef, useState } from 'react';
+import type { Member } from '../api';
 import type { Task } from '../../shared/work-tasks';
-import { fetchTaskList } from './queries';
-export function useTaskList() {
-  const [tasks, setTasks] = useState<Task[]>([]),
+import { fetchTaskList, type ClosedRange } from './queries';
+
+export function useTaskList(actor: Member, range: ClosedRange | 'book') {
+  const book = range === 'book';
+  // The task page rerenders every minute. Refresh server totals on month rollover.
+  const month = monthStartInBeijing();
+  const [result, setResult] = useState<Awaited<ReturnType<typeof fetchTaskList>> & { book: boolean }>(),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
     [revision, setRevision] = useState(0);
@@ -10,51 +16,54 @@ export function useTaskList() {
     [searchTasks, setSearchTasks] = useState<Task[] | null>(null),
     [searching, setSearching] = useState(false),
     [searchError, setSearchError] = useState('');
-  const loadSequence = React.useRef(0);
+  const active = useRef<AbortController | null>(null);
+
   async function load() {
-    const sequence = ++loadSequence.current;
+    active.current?.abort();
+    const request = new AbortController();
+    active.current = request;
     setLoading(true);
     setError('');
     try {
-      const rows = await fetchTaskList();
-      if (sequence === loadSequence.current) setTasks(rows);
+      const page = await fetchTaskList(actor, range, request.signal);
+      if (!request.signal.aborted) setResult({ ...page, book });
     } catch (e) {
-      if (sequence === loadSequence.current) setError((e as Error).message);
+      if (!request.signal.aborted) setError((e as Error).message);
     } finally {
-      if (sequence === loadSequence.current) setLoading(false);
+      if (!request.signal.aborted) setLoading(false);
     }
   }
   useEffect(() => {
     void load();
-    return () => {
-      loadSequence.current++;
-    };
-  }, [revision]);
+    return () => active.current?.abort();
+  }, [revision, range, actor.id, month]);
   useEffect(() => {
-    let cancelled = false;
     setSearchError('');
     setSearchTasks(query.trim() ? [] : null);
     setSearching(!!query.trim());
     if (!query.trim()) return;
+    const request = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const rows = await fetchTaskList(query.trim());
-        if (!cancelled) setSearchTasks(rows);
+        const page = await fetchTaskList(actor, range, request.signal, query.trim());
+        if (!request.signal.aborted) setSearchTasks(page.tasks);
       } catch (e) {
-        if (!cancelled) setSearchError((e as Error).message);
+        if (!request.signal.aborted) setSearchError((e as Error).message);
       } finally {
-        if (!cancelled) setSearching(false);
+        if (!request.signal.aborted) setSearching(false);
       }
     }, 200);
     return () => {
-      cancelled = true;
+      request.abort();
       window.clearTimeout(timer);
     };
-  }, [query, revision]);
-  const refresh = () => setRevision(n => n + 1);
+  }, [query, revision, range, actor.id]);
+  const current = result?.book === book ? result : undefined;
   return {
-    tasks,
-    loading,
+    tasks: current?.tasks ?? [],
+    completions: current?.completions,
+    ready: !!current,
+    loading: loading || (!current && !error),
     error,
     query,
     setQuery,
@@ -62,6 +71,6 @@ export function useTaskList() {
     searching,
     searchError,
     load,
-    refresh
+    refresh: () => setRevision(n => n + 1),
   };
 }

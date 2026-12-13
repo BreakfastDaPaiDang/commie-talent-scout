@@ -1,3 +1,4 @@
+import { prepareRoute } from './page-requests';
 import React from 'react';
 import {api,type Member} from '../api';
 import {MemberBackfill} from '../../ui/MemberBackfill';
@@ -27,7 +28,7 @@ type PageContext = {
 
 function ArchivePage({member,path,navigate,unreadCount,returnToTasks}: PageContext) {
   const organization = path === '/organizations', members = path === '/members';
-  return <ArchivesPage key={member.id+path} actor={member} type={organization?'org':'person'}
+  return <ArchivesPage key={member.id+member.role+path} actor={member} type={organization?'org':'person'}
     personScope={organization?'all':members?'members':'external'}
     pageLabel={members?'社员':undefined} createStatus={members?'已入伙':undefined}
     onClose={returnToTasks} onNextUnread={unreadCount?()=>navigate('/messages?tab=updates'):undefined}/>;
@@ -37,7 +38,7 @@ const views: Record<RouteId,(context:PageContext)=>React.ReactNode> = {
   people: context => <ArchivePage {...context}/>,
   organizations: context => <ArchivePage {...context}/>,
   members: context => <ArchivePage {...context}/>,
-  tasks: ({member,navigate}) => <WorkTasksPage actor={member} onOpenArchive={(archive,taskId,observationId,contentVersion)=>navigate(`${archive.type==='org'?'/organizations':archive.person_role==='member'?'/members':'/'}?archive=${archive.id}${taskId?`&from=tasks&task=${encodeURIComponent(taskId)}`:''}${observationId?`&observation=${encodeURIComponent(observationId)}`:''}${contentVersion?`&version=${contentVersion}`:''}`)}/>,
+  tasks: ({member,navigate}) => <WorkTasksPage key={member.id+member.role} actor={member} onOpenArchive={(archive,taskId,observationId,contentVersion)=>navigate(`${archive.type==='org'?'/organizations':archive.person_role==='member'?'/members':'/'}?archive=${archive.id}${taskId?`&from=tasks&task=${encodeURIComponent(taskId)}`:''}${observationId?`&observation=${encodeURIComponent(observationId)}`:''}${contentVersion?`&version=${contentVersion}`:''}`)}/>,
   statistics: ({member,navigate}) => <StatisticsPage key={member.id} navigate={navigate}/>,
   knowledge: ({member}) => <KnowledgePage key={member.id}/>,
   catalog: ({member}) => <CatalogPage key={member.id}/>,
@@ -60,6 +61,6 @@ export function PageRoutes(context:PageContext) {
   return views[resolveRoute(context.path,archiveLink)](context);
 }
 
-export function PrimaryNavigation({path,legacyArchiveLink,navigate}:{path:string;legacyArchiveLink:boolean;navigate:(path:string)=>void}) {
-  return <>{primaryNavigation(path,legacyArchiveLink).map(item=><button key={item.path} className={item.active?'active':''} aria-current={item.active?'page':undefined} onClick={()=>navigate(item.path)}>{item.title}</button>)}</>;
+export function PrimaryNavigation({path,legacyArchiveLink,navigate,actor}:{actor:Member;path:string;legacyArchiveLink:boolean;navigate:(path:string)=>void}) {
+  return <>{primaryNavigation(path,legacyArchiveLink).map(item=><button key={item.path} className={item.active?'active':''} aria-current={item.active?'page':undefined} onPointerEnter={()=>{if(!item.active)prepareRoute(item.path,actor);}} onFocus={()=>{if(!item.active)prepareRoute(item.path,actor);}} onClick={()=>navigate(item.path)}>{item.title}</button>)}</>;
 }

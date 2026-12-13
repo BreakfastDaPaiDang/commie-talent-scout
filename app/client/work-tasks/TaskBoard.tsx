@@ -1,3 +1,4 @@
+import type { ClosedRange } from './queries';
 import { TaskLabels } from '../TaskLabels';
 import { taskMatchesLabels } from '../../rules/task-labels';
 import { monthStartInBeijing } from '../../rules/task-book';
@@ -27,6 +28,8 @@ export function closedResult(task: Task) {
   return undefined;
 }
 export function BoardHall({
+  closedRange,
+  setClosedRange,
   tasks,
   searchTasks,
   actor,
@@ -35,6 +38,8 @@ export function BoardHall({
   onChanged,
   onOpenArchive,
 }: {
+  closedRange: ClosedRange;
+  setClosedRange: (range: ClosedRange) => void;
   tasks: Task[];
   searchTasks: Task[] | null;
   actor: Member;
@@ -43,7 +48,6 @@ export function BoardHall({
   onChanged: () => void;
   onOpenArchive: (archive: ArchivePreview, taskId?: string, observationId?: string, contentVersion?: number) => void;
 }) {
-  const [closedRange, setClosedRange] = useState<'30' | '90' | 'all'>('30');
   const [labelFilter, setLabelFilter] = useState<string[]>([]),
     [priorityFilter, setPriorityFilter] = useState('all'),
     [sort, setSort] = useState<'priority' | 'updated' | 'deadline'>('priority'),
@@ -156,7 +160,7 @@ export function BoardHall({
                   <select
                     aria-label="已关闭任务范围"
                     value={closedRange}
-                    onChange={(e) => setClosedRange(e.target.value as typeof closedRange)}
+                    onChange={(e) => setClosedRange(e.target.value as ClosedRange)}
                   >
                     <option value="30">最近 30 天</option>
                     <option value="90">最近 90 天</option>

@@ -85,17 +85,19 @@ export function ArchivesPage({
     load,
     refresh
   } = useArchiveList({
+    actor,
     type,
     personScope,
     trash,
     detailOnly,
     pref
   });
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const {
     directory,
     directoryError,
     setDirectoryRetry
-  } = useArchiveDirectory();
+  } = useArchiveDirectory(filtersOpen);
   const {
     draftIds
   } = useArchiveDrafts();
@@ -119,8 +121,7 @@ export function ArchivesPage({
     setNotice,
     refresh
   });
-  const [filtersOpen, setFiltersOpen] = useState(false),
-    searchRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const label = pageLabel ?? (type === 'person' ? '人物' : '组织');
   const statusLocked = !!initialStatus,
     activeFilters = !!(!statusLocked && pref.status || pref.member_id || personScope !== 'members' && (pref.closed !== 'all' || !trash && pref.closed_history !== 'all') || pref.tag_ids.length);
@@ -161,7 +162,7 @@ export function ArchivesPage({
           }))}><option value="all">全部档案</option><option value="open">开启中</option><option value="closed">已关闭</option></select></>}<PageError error={directoryError} retry={() => setDirectoryRetry(n => n + 1)} />
   </>} />
   <PageError error={error} retry={() => void load()} />{notice && !pref.selected && <p className="form-notice archive-list-message" role="status">{notice}</p>}
-  <div className="entity-list">{items.map(a => <ArchiveRow key={a.id} selected={pref.selected === a.id} onClick={() => choose(a.id, a.search_match)} label={`查看${a.name}`} avatar={<Avatar name={a.name} type={a.type} src={avatarUrl('archive', a.id, a.version)} />} name={<Highlight text={a.name} query={pref.query} />} unread={!!a.unread_count} updateReminder={a.update_reminder} state={<span className={'state-badge small ' + (isWorkState(a.type, a.status) ? 'work ' : '') + (a.closed ? 'closed' : '')}>{archiveDisplayStatus(a)}</span>} status={archiveDisplayStatus(a)} binding={a.members.length ? a.members.map(m => <span className="member-chip" key={m.id}><Avatar name={m.name} src={avatarUrl('member', m.id, 0)} size="micro" />{m.name}{m.frozen && <small>已冻结</small>}</span>) : null} tags={<TagSummary tags={a.tag_summary?.tags ?? []} total={a.tag_summary?.total ?? 0} />} draft={draftIds.includes(a.id)} excerpt={a.search_match ? <><small>观察命中 · </small><Highlight text={a.search_match.excerpt} query={pref.query} /></> : a.latest_observation} footer={<><span>{a.observation_count} 条观察</span><time>{date(a.updated_at)}</time></>} />)}</div>
+  <div className="entity-list">{items.map(a => <ArchiveRow key={a.id} selected={pref.selected === a.id} onClick={() => choose(a.id, a.search_match)} label={`查看${a.name}`} avatar={<Avatar name={a.name} type={a.type} src={a.has_avatar === false ? undefined : avatarUrl('archive', a.id, a.version)} />} name={<Highlight text={a.name} query={pref.query} />} unread={!!a.unread_count} updateReminder={a.update_reminder} state={<span className={'state-badge small ' + (isWorkState(a.type, a.status) ? 'work ' : '') + (a.closed ? 'closed' : '')}>{archiveDisplayStatus(a)}</span>} status={archiveDisplayStatus(a)} binding={a.members.length ? a.members.map(m => <span className="member-chip" key={m.id}><Avatar name={m.name} src={avatarUrl('member', m.id, 0)} size="micro" />{m.name}{m.frozen && <small>已冻结</small>}</span>) : null} tags={<TagSummary tags={a.tag_summary?.tags ?? []} total={a.tag_summary?.total ?? 0} />} draft={draftIds.includes(a.id)} excerpt={a.search_match ? <><small>观察命中 · </small><Highlight text={a.search_match.excerpt} query={pref.query} /></> : a.latest_observation} footer={<><span>{a.observation_count} 条观察</span><time>{date(a.updated_at)}</time></>} />)}</div>
   {loading ? <p className="archive-list-message" role="status">正在读取档案…</p> : error ? null : !items.length ? <div className="archive-list-message"><h2>{query || activeFilters || pref.scope !== 'all' ? '没有符合条件的档案' : trash ? '没有已删除档案' : `暂无${label}档案`}</h2></div> : cursor && <button className="button archive-load" onClick={() => void load(cursor)}>加载更多档案</button>}
  </>} detail={pref.selected ? <ArchiveDetail onOpenTaskArchive={openTaskArchive} onDelete={() => selected && setDeletion(selected)} type={type} onNextUnread={onNextUnread} expanded={expanded} onExpand={detailOnly ? undefined : () => setExpanded(v => !v)} focus={focus} actor={actor} onChanged={() => refresh()} key={pref.selected} id={pref.selected} revision={revision} onLoaded={setSelected} onBack={onClose ?? (detailOnly ? undefined : () => choose(null))} onEdit={() => {
       if (selected) {
