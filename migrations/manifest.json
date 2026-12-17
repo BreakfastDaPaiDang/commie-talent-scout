@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "count": 45,
+  "count": 46,
   "migrations": {
     "0001_identity.sql": {
       "sha256": "ceb732997de6972d3f88ae3a15b52b4df0def3418cc4b0834cd289ce55daff6a",
@@ -226,6 +226,11 @@
       "sha256": "6ab9ed19c086c299ae80d33a86735388e3b1314e6b6438bc2fd7555558f96ea6",
       "backwards_compatible": true,
       "reason": "Adds independent review rounds and versioned proposals. Existing archive and work task kinds and identities remain compatible."
+    },
+    "0046_removal_review_initiator.sql": {
+      "sha256": "3d4561d6fc7af07bcb52b4c2cf330567640fafda0eec76776c3562709846d14a",
+      "backwards_compatible": true,
+      "reason": "Bind unassigned system initiators on removal review tasks to the existing Saki identity. Preserve creation events and proposals and append an attribution correction."
     }
   }
 }

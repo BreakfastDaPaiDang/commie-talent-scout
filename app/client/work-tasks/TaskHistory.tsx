@@ -83,6 +83,7 @@ export type TaskComment = {
 export const eventLabels: Record<string, string> = {
   contact_attempted: '记录联系尝试',
   created: '创建任务',
+  initiator_bound: '更正任务发起人',
   claimed: '领取任务',
   assigned: '指派任务',
   released: '交还任务',
@@ -142,6 +143,8 @@ export function eventValue(key: string, value: unknown) {
   return String(value);
 }
 export function eventChanges(event: TaskEvent) {
+  // Attribution corrections already describe the change in the reason. Keep account IDs in the audit log.
+  if (event.kind === 'task.initiator_bound' && event.reason) return [];
   const before = parseEvent(event.before_json),
     after = parseEvent(event.after_json);
   if (!before && !after) return [];

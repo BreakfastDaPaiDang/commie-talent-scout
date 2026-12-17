@@ -4,6 +4,7 @@ import {existsSync, mkdirSync, readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {extname, resolve, sep} from 'node:path';
 import {chromium} from 'playwright-core';
+import {zaojiSubject} from '../app/rules/service-subjects.ts';
 import worker from '../app/server/index.ts';
 import {digest} from '../app/server/types.ts';
 import {removalReviewDelivery, removalReviewPurpose, removalReviewResult} from '../app/shared/member-removal-review.ts';
@@ -186,6 +187,8 @@ try {
   assert.equal(f.sqlite.prepare('SELECT count(*) count FROM work_tasks WHERE archive_id=?').get(subject.archiveId).count, 1);
   const scoped = await mcp('get_member_removal_review', {archive_id: subject.archiveId}, second);
   assert.equal(scoped.count, 3);
+  const lastVoter = raced[0].status === 'fulfilled' ? third : fourth;
+  assert.deepEqual(scoped.round.proposals.map(p => p.member_archive_id).sort(), [first.archiveId, second.archiveId, lastVoter.archiveId].sort());
   assert.equal(scoped.round.task_id, taskId);
   assert.equal(Date.parse(scoped.round.expires_at) - Date.parse(scoped.round.started_at), 30 * 86400000);
   const {archive} = await web('/archives/' + subject.archiveId, {actor: subject});
@@ -196,6 +199,13 @@ try {
   const details = await mcp('get_work_task', {id: taskId}, first);
   assert.equal(details.task.archive_id, subject.archiveId);
   assert.equal(details.task.owner_id, null);
+  assert.equal(details.task.initiator_kind, 'system');
+  assert.equal(details.task.initiator_id, zaojiSubject.id);
+  assert.equal(details.task.created_by, zaojiSubject.id);
+  assert.equal(details.events.find(event => event.kind === 'task.created').actor_id, zaojiSubject.id);
+  const listed = (await web('/work-tasks?scope=all&state=all&limit=100')).tasks.find(item => item.id === taskId);
+  assert.equal(listed.initiator_name, zaojiSubject.name);
+  assert.ok(listed.initiator_version);
   assert.equal(details.task.purpose, removalReviewPurpose);
   assert.equal(details.task.delivery, removalReviewDelivery);
   assert.deepEqual(details.member_removal_review.proposals.map(item => item.evidence.observation_id).sort(), evidence.map(o => o.id).sort());
@@ -207,6 +217,7 @@ try {
     if (new URL(request.url()).pathname === '/api/work-tasks/' + taskId) detailRequests.push(request);
   });
   await panel.getByRole('link', {name: '查看复核任务'}).click();
+  await page.locator('.task-scene-meta-grid > div').filter({hasText:'发起人'}).getByText(zaojiSubject.name, {exact:true}).waitFor();
   const references = page.getByRole('region', {name: '清退复核提议依据'});
   await references.getByRole('link', {name: '查看观察 · 版本 1'}).first().waitFor();
   assert.equal(await references.getByRole('link').count(), 3);
@@ -215,6 +226,13 @@ try {
   await page.screenshot({path: output + '/review-task-desktop.png', animations: 'disabled'});
   await references.getByRole('link').first().click();
   await page.locator('#focused-content').getByText(evidence[0].body ?? '11 月 22 日例会后约定确认资料整理的交接时间，至 11 月 29 日未收到回复。').waitFor();
+  await page.goto(base + '/tasks');
+  await page.getByRole('button', {name:'看板大厅', exact:true}).click();
+  const card = page.locator('.task-board-card').filter({hasText:details.task.title});
+  const initiator = card.locator('.task-board-card-meta > span').filter({hasText:'发起'});
+  await initiator.getByText(zaojiSubject.name, {exact:true}).waitFor();
+  assert.equal(await initiator.locator('img').getAttribute('src'), '/avatars/members/' + zaojiSubject.id + '?v=' + listed.initiator_version);
+  await card.screenshot({path: output + '/review-board-card.png', animations: 'disabled'});
   await page.goto(base + '/tasks?task=' + taskId);
   await page.getByRole('button', {name: '领取任务'}).click();
   const task = (await web('/work-tasks/' + taskId)).task;
@@ -254,6 +272,7 @@ try {
   console.log(JSON.stringify({passed: true, screenshots: output, checks: [
     'zero on desktop and mobile, proposal form, task and delivery', 'shared voting eligibility, duplicate and receipt replay',
     'concurrent third and fourth votes create one pending task', 'three pinned observation links and no identity or permission change',
+    'Saki initiates the review in the board, detail, MCP and creation event, retaining the three actual voters',
     'claim, record progress, require committee result with archive observation, deliver via MCP', '30-day boundary and no rollover'
   ]}, null, 2));
 } finally {

@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {isMemberArchive} from '../rules/archive-states.ts';
 import {memberArchiveSql} from '../rules/person-identity.ts';
+import {zaojiSubject} from '../rules/service-subjects.ts';
 import {
   removalReviewDelivery, removalReviewPurpose, removalReviewRequired, removalReviewRule,
   type RemovalReviewDetails, type RemovalReviewSummary
@@ -164,14 +165,14 @@ export class MemberRemovalReview {
       const label = '清退复核', labels = new WorkTaskLabels(this.env, this.actor).prepare([label]);
       const deadline = new Date(Date.parse(at) + 7 * day).toISOString();
       statements.push(...labels.statements, this.stmt(`INSERT INTO work_tasks
-        (id,archive_id,kind,labels_json,priority,initiator_kind,title,purpose,delivery,source,status,deadline_at,
+        (id,archive_id,kind,labels_json,priority,initiator_kind,initiator_id,title,purpose,delivery,source,status,deadline_at,
           created_by,created_at,updated_at,automation_rule,automation_key)
-        VALUES(?,?,'custom',?,'P1','system',?,?,?,'rule','open',?,?,?,?,?,?)`, taskId, archive_id,
-        JSON.stringify(labels.keys), `清退复核 · ${archive.name}`, removalReviewPurpose, removalReviewDelivery,
-        deadline, this.actor.id, at, at, removalReviewRule, roundId),
+        VALUES(?,?,'custom',?,'P1','system',?,?,?,?,'rule','open',?,?,?,?,?,?)`, taskId, archive_id,
+        JSON.stringify(labels.keys), zaojiSubject.id, `清退复核 · ${archive.name}`, removalReviewPurpose, removalReviewDelivery,
+        deadline, zaojiSubject.id, at, at, removalReviewRule, roundId),
       this.stmt('UPDATE member_removal_review_rounds SET task_id=? WHERE id=?', taskId, roundId),
       this.stmt(`INSERT INTO work_task_events(id,task_id,actor_id,source,kind,after_json,created_at)
-        VALUES(?,?,?,'system','task.created',?,?)`, uid(), taskId, this.actor.id,
+        VALUES(?,?,?,'system','task.created',?,?)`, uid(), taskId, zaojiSubject.id,
         JSON.stringify({archive_id, status: 'open', round_number: roundNumber}), at));
     }
     statements.push(this.stmt('DELETE FROM mutation_guards WHERE id=?', key));

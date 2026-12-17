@@ -74,3 +74,25 @@ test('identity migration preserves child history and human initiators while corr
  }finally{db.close();}
 });
 
+test('removal review backfill corrects only missing system identities and keeps creation history', t => {
+ const {sqlite, actor} = setup(t);
+ const insert = sqlite.prepare(`INSERT INTO work_tasks
+   (id,kind,title,purpose,delivery,source,status,deadline_at,created_by,created_at,updated_at,automation_rule,initiator_kind,initiator_id)
+   VALUES(?,'custom','t','p','d','rule','open','2027-01-01',?,'2026-12-01','2026-12-01',?,?,?)`);
+ insert.run('review', actor.id, 'member.removal_review', 'system', null);
+ insert.run('other', actor.id, 'other.rule', 'system', null);
+ insert.run('bound', actor.id, 'member.removal_review', 'member', actor.id);
+ sqlite.prepare(`INSERT INTO work_task_events(id,task_id,actor_id,source,kind,created_at)
+   VALUES('original','review',?,'system','task.created','2026-12-01')`).run(actor.id);
+ const migrate = readFileSync('migrations/0046_removal_review_initiator.sql','utf8');
+ sqlite.exec(migrate);
+ sqlite.exec(migrate);
+ const task = sqlite.prepare('SELECT created_by,initiator_id FROM work_tasks WHERE id=?');
+ assert.deepEqual({...task.get('review')}, {created_by:zaojiSubject.id, initiator_id:zaojiSubject.id});
+ assert.deepEqual({...task.get('other')}, {created_by:actor.id, initiator_id:null});
+ assert.deepEqual({...task.get('bound')}, {created_by:actor.id, initiator_id:actor.id});
+ const events = sqlite.prepare('SELECT kind,actor_id,before_json FROM work_task_events ORDER BY rowid').all();
+ assert.deepEqual(events.map(e => [e.kind,e.actor_id]), [['task.created',actor.id],['task.initiator_bound',zaojiSubject.id]]);
+ assert.equal(JSON.parse(events[1].before_json).created_by, actor.id);
+});
+
