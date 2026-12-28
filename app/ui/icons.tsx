@@ -21,12 +21,6 @@ export function Icon({ name, size = 18, ...props }: React.SVGProps<SVGSVGElement
         <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
       </>
     ),
-    claimed: (
-      <>
-        <circle cx="9" cy="7" r="4" />
-        <path d="M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m0-11 2 2 4-5" />
-      </>
-    ),
     org: (
       <>
         <path d="M3 21V7l9-4v18M12 10h9v11M1 21h22M6 9h2M6 13h2M6 17h2M16 14h2M16 18h2" />

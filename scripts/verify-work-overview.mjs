@@ -277,7 +277,7 @@ try{
  const waitingTask=f.sqlite.prepare("SELECT id FROM work_tasks WHERE status='open' AND owner_id IS NULL LIMIT 1").get();assert.ok(waitingTask);
  for(const width of [1440,390])for(const view of ['book','hall']){
   await page.setViewportSize({width,height:1080});await page.goto(base+'/tasks?task='+waitingTask.id);await page.getByRole('button',{name:'领取任务',exact:true}).waitFor();
-  if(view==='hall'){await page.getByRole('button',{name:'看板大厅',exact:true}).click();await page.locator('.task-board-column[aria-label="待接取"] .task-board-card-main').first().click();}
+  if(view==='hall'){await page.getByRole('button',{name:'看板大厅',exact:true}).click();await page.locator('.task-board-column[aria-label="待领取"] .task-board-card-main').first().click();}
   const scene=page.locator('.task-scene'),actions=scene.locator('.task-scene-actions'),claim=actions.getByRole('button',{name:'领取任务',exact:true});await claim.scrollIntoViewIfNeeded();
   assert.equal(await scene.locator('.task-scene-top .share-link').count(),0);
   const geometry=await actions.evaluate(el=>{const stack=el.querySelector('.task-action-stack').getBoundingClientRect(),claim=el.querySelector(':scope > .primary').getBoundingClientRect(),buttons=el.querySelectorAll('.task-action-stack > button');return {stack:{x:stack.x,y:stack.y,width:stack.width,height:stack.height},claim:{x:claim.x,y:claim.y,width:claim.width,height:claim.height},ordered:buttons[0].getBoundingClientRect().bottom<=buttons[1].getBoundingClientRect().top};});

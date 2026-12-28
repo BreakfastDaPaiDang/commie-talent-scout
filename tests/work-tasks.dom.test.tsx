@@ -73,7 +73,7 @@ test('P2 cards show the person once, including the listed recommendation, and ke
   const expected='任务对象 · 12月人事跟进';
   assert.equal(document.querySelector('.task-recommendation h3')?.textContent,expected);
   assert.equal(document.querySelector('.task-list-row.stage-waiting .task-index-status')?.textContent,'待接取');
-  assert.equal(document.querySelector('.task-list-row.stage-active .task-index-status')?.textContent,'已接取');
+  assert.equal(document.querySelector('.task-list-row.stage-active .task-index-status')?.textContent,'进行中');
   assert.equal(document.querySelector('.task-list-row.stage-ready .task-index-status')?.textContent,'待提交');
   for(const selector of ['.task-row-title strong','.task-board-card h3']){
    const titles=[...document.querySelectorAll(selector)];
@@ -176,8 +176,17 @@ test('task book filters every actual label independently of legacy kind and pres
   const toggle=async(name:string)=>act(async()=>[...f.w.document.querySelectorAll<HTMLLabelElement>('.task-label-results label')].find(e=>e.textContent===name)!.querySelector<HTMLInputElement>('input')!.click());
   const titles=()=>[...f.w.document.querySelectorAll('.task-row-title strong')].map(e=>e.textContent);
   const choose=async(selector:HTMLSelectElement,value:string)=>act(async()=>{selector.value=value;selector.dispatchEvent(new f.w.Event('change',{bubbles:true}));});
+  const groups=()=>[...f.w.document.querySelectorAll('.task-index-panel')].map(panel=>[
+   panel.querySelector('h2')?.textContent,panel.querySelector('small')?.textContent
+  ]);
+  assert.deepEqual(groups(),[['我的任务','（2）'],['待接取','（1）']]);
   await toggle('月度沟通');assert.deepEqual(new Set(titles()),new Set(['任务对象 · 月度进行中','任务对象 · 月度待接取']));
+  assert.deepEqual(groups(),[['我的任务','（1）'],['待接取','（1）']]);
+  await choose(f.w.document.querySelector('[aria-label="任务状态"]') as unknown as HTMLSelectElement,'waiting');
+  assert.deepEqual(groups(),[['待接取','（1）']]);
+  assert.deepEqual(titles(),['任务对象 · 月度待接取']);
   await choose(f.w.document.querySelector('[aria-label="任务状态"]') as unknown as HTMLSelectElement,'active');assert.deepEqual(titles(),['任务对象 · 月度进行中']);
+  assert.deepEqual(groups(),[['我的任务','（1）']]);
   await toggle('接触跟进');await toggle('月度沟通');assert.deepEqual(titles(),['任务对象 · 月度进行中']);assert.equal(f.w.document.querySelector('.task-progress-total strong')?.textContent,'1');
   await act(async()=>[...f.w.document.querySelectorAll<HTMLButtonElement>('.task-book-filters button')].find(e=>e.textContent==='清除')!.click());assert.equal(titles().length,3);
  }finally{await f.close();}
@@ -191,12 +200,18 @@ test('task book groups processing states before priority and never groups by leg
   {...task,id:'ready-normal',title:'提交 P2',priority:'P2',ready_to_submit:true},
   {...task,id:'failed-normal',title:'关闭 P2',status:'expired',priority:'P2'},
   {...task,id:'active-urgent',title:'进行 P0',priority:'P0',kind:'cooperation'},
-  {...task,id:'cancelled-normal',title:'取消 P2',status:'cancelled',priority:'P2'},
+  {...task,id:'cancelled-normal',title:'取消 P2',status:'cancelled',owner_id:null,priority:'P2'},
  ];
  globalThis.fetch=async()=>Response.json({tasks:rows,next_offset:null});
  try{
   const {WorkTasksPage}=await import('../app/client/WorkTasksPage');await act(async()=>f.root.render(<WorkTasksPage actor={actor} onOpenArchive={()=>{}}/>));
   assert.deepEqual([...f.w.document.querySelectorAll('.task-row-title strong')].map(e=>e.textContent),['任务对象 · 关闭 P2','任务对象 · 取消 P2','任务对象 · 提交 P2','进行 P0','任务对象 · 进行 P2','等待 P0']);
+  const panels=[...f.w.document.querySelectorAll('.task-index-panel')];
+  assert.deepEqual(panels.map(panel=>panel.getAttribute('aria-label')),['我的任务','待接取']);
+  assert.equal(panels[0].querySelectorAll('.task-list-row').length,5);
+  assert.equal(panels[0].querySelector('.stage-waiting'),null);
+  assert.equal(panels[1].querySelector('.task-row-title strong')?.textContent,'等待 P0');
+  assert.equal(f.w.document.querySelectorAll('.task-book-controls').length,1);
  }finally{await f.close();}
 });
 

@@ -5,7 +5,7 @@ import type {TaskProcessingState} from '../rules/task-book';
 import './task-book.css';
 
 export type TaskStage = TaskProcessingState;
-export const taskStageLabels: Record<TaskStage,string> = {failed:'未完成关闭',cancelled:'已取消',ready:'待提交',active:'已接取',waiting:'待接取',closed:'已完成'};
+export const taskStageLabels: Record<TaskStage,string> = {failed:'未完成关闭',cancelled:'已取消',ready:'待提交',active:'进行中',waiting:'待接取',closed:'已完成'};
 export function RelatedTasksFrame({history=false,onHistory,hasHistory,empty,create,children}:{
  history?:boolean;onHistory?:(value:boolean)=>void;hasHistory?:boolean;empty?:boolean;create?:{href:string}|{onClick:()=>void};children?:ReactNode;
 }){
@@ -24,13 +24,27 @@ export function ObservationReferenceOption({id,author,time,preview,checked,onCha
  return <label className={`task-observation-option${checked?' is-selected':''}`} data-observation-id={id}><input type="checkbox" checked={checked} onChange={onChange} aria-label={`引用 ${author} ${time} 的观察`}/><span className="task-reference-copy"><span className="task-reference-heading"><span><strong>{author}</strong><time>{time}</time></span><span className="task-reference-state" aria-hidden="true">{checked?'已引用':'选择'}</span></span><span className="task-reference-preview">{preview}</span></span></label>;
 }
 export function TaskMark({stage}: {stage:TaskStage}) {
- const icon = stage === 'waiting' ? 'history' : stage === 'active' ? 'claimed' : stage === 'ready' ? 'file' : null;
- return <span className={`task-mark task-mark-${stage}`} aria-hidden="true">
-  {icon ? <Icon name={icon} strokeWidth={2}/> : stage==='closed' ? '✓' : '!'}
- </span>;
+ return <span className={`task-mark task-mark-${stage}`} aria-hidden="true">{stage==='closed'?'✓':stage==='ready'||stage==='active'?'?':'!'}</span>;
 }
 export function TaskBookLayout({left,detail,selected}: {left:ReactNode;detail:ReactNode;selected:boolean}) {
  return <div className={`task-workspace-grid ${selected?'has-selection':''}`}><div className="task-book-left">{left}</div>{detail}</div>;
+}
+export function TaskBookSection({title, count, partial, controls, filters, children}: {
+ title: string;
+ count: number;
+ partial: boolean;
+ controls?: ReactNode;
+ filters?: ReactNode;
+ children: ReactNode;
+}) {
+ return <section className="task-index-panel" aria-label={title}>
+  <header className="task-book-toolbar">
+   <h2>{title}</h2><small>（{count}{partial ? '＋' : ''}）</small>
+   {controls}
+  </header>
+  {filters}
+  <div className="task-index">{children}</div>
+ </section>;
 }
 export function TaskCompletionRecord({month,total,p0,p1}:{month:number;total:number;p0:number;p1:number}){
  return <section className="task-completion-record" aria-label="我的完成记录"><div className="task-progress-month"><span>本月完成</span><div><strong>{month}</strong><span>项</span></div><small>其中 P0 {p0} 项 · P1 {p1} 项</small></div><div className="task-progress-total"><span>累计完成</span><div><strong>{total}</strong><span>项</span></div><small><a href="/statistics#voting">贡献得分与投票权</a></small></div></section>;

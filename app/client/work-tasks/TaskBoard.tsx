@@ -5,7 +5,7 @@ import { monthStartInBeijing } from '../../rules/task-book';
 import { useMemo, useState } from 'react';
 import { type Member } from '../api';
 import { ScopeToolbar } from '../../ui/Workspace';
-import { TaskBoardColumn, TaskBoardCard, taskStageLabels, type TaskStage } from '../../ui/TaskBook';
+import { TaskBoardColumn, TaskBoardCard, type TaskStage } from '../../ui/TaskBook';
 import { type ArchivePreview, type Task } from '../../shared/work-tasks';
 import { labels, recentlyUpdated, priorityFirst, displayDate } from './presentation';
 import { TaskInitiator, TaskOwner, taskCardHeading } from './TaskCards';
@@ -131,7 +131,7 @@ export function BoardHall({
           </div>
           <div>
             <strong>{tasks.filter((task) => task.status === 'open' && !task.owner_id).length}</strong>
-            <span>当前待接取</span>
+            <span>当前待领取</span>
           </div>
           <div className={overdue ? 'urgent' : ''}>
             <strong>{overdue}</strong>
@@ -201,8 +201,8 @@ export function BoardHall({
           />
         </div>
         <div className="task-board-columns">
-          {column('waiting', taskStageLabels.waiting, '还没有负责人，等待成员接取', waiting)}
-          {column('active', taskStageLabels.active, '已有负责人正在推进', active)}
+          {column('waiting', '待领取', '还没有负责人，等待成员接取', waiting)}
+          {column('active', '进行中', '已有负责人正在推进', active)}
           {column(
             'closed',
             '已关闭',

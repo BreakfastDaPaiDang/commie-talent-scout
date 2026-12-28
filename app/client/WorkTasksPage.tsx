@@ -8,7 +8,7 @@ import { type Member } from "./api";
 import { PageError } from "./ConnectionPages";
 import { Icon } from "../ui/icons";
 import { ArchiveHead } from "../ui/Workspace";
-import { TaskCompletionRecord, TaskBookLayout, taskStageLabels } from "../ui/TaskBook";
+import { TaskCompletionRecord, TaskBookLayout, TaskBookSection, taskStageLabels } from "../ui/TaskBook";
 import { type Task, type ArchivePreview } from '../shared/work-tasks';
 import { priorityFirst, taskStage } from './work-tasks/presentation';
 import { CreateTask } from './work-tasks/TaskCreation';
@@ -90,7 +90,18 @@ export function WorkTasksPage({
     return task.status === 'open' ? task.owner_id === actor.id || task.owner_id === null : task.owner_id === actor.id || task.created_by === actor.id;
   }), [tasks, searchTasks, actor.id, dismissed, view]);
   const completions = useMemo(() => totals ?? personalTaskCompletions(tasks, actor.id), [tasks, totals, actor.id, clock]);
-  const visiblePersonal = useMemo(() => personal.filter(task => listStatus === 'all' || taskStage(task) === listStatus).filter(task => taskMatchesLabels(task.label_keys ?? [task.kind], listLabel)).sort(compareTaskBook), [personal, listStatus, listLabel]);
+  const {mine, waiting} = useMemo(() => {
+    const mine: Task[] = [], waiting: Task[] = [];
+    for (const task of personal) {
+      const stage = taskStage(task);
+      if (listStatus !== 'all' && stage !== listStatus) continue;
+      if (!taskMatchesLabels(task.label_keys ?? [task.kind], listLabel)) continue;
+      (stage === 'waiting' ? waiting : mine).push(task);
+    }
+    return {mine: mine.sort(compareTaskBook), waiting: waiting.sort(compareTaskBook)};
+  }, [personal, listStatus, listLabel]);
+  const waitingFirst = !mine.length && (waiting.length > 0 || listStatus === 'waiting');
+  const firstRows = waitingFirst ? waiting : mine;
   const dismiss = useCallback((id: string) => setDismissed(current => {
     const next = [...new Set([...current, id])];
     try {
@@ -101,6 +112,8 @@ export function WorkTasksPage({
   const recommendationPool = useMemo(() => personal.filter(task => task.status === 'open' && !task.owner_id).sort(priorityFirst), [personal]);
   const [recommendationIndex, setRecommendationIndex] = useState(0);
   const recommendation = recommendationPool.length ? recommendationPool[recommendationIndex % recommendationPool.length] ?? null : null;
+  const renderRow = (task: Task) => <BookRow key={task.id} task={task} actor={actor}
+    minute={Math.floor(clock / 60000)} selected={selectedId === task.id} onSelect={updateSelection} onDismiss={dismiss} />;
   return <main ref={workspace} className="account-content work-tasks-page task-workspace"><div className="task-workspace-head"><ArchiveHead label="任务" count="" query={query} onQuery={value => {
         setQuery(value);
         updateSelection(null);
@@ -115,15 +128,27 @@ export function WorkTasksPage({
  <PageError error={searchError} />{searching ? <p role="status">正在搜索任务…</p> : partial && <p role="status">正在加载其余任务…</p>}
  {selectedId && !loading && !error && !selectedTask && <p className="form-error" role="alert">该任务不存在或当前不可见。<button className="text-button" onClick={() => updateSelection(null)}>返回任务簿</button></p>}
  {view === 'hall' ? <><PageError error={error} retry={() => void load()} />{loading && !ready ? <p role="status">正在读取任务…</p> : <BoardHall closedRange={closedRange} setClosedRange={setClosedRange} tasks={tasks} searchTasks={searchTasks} actor={actor} selectedTask={selectedTask} onSelect={updateSelection} onChanged={refresh} onOpenArchive={onOpenArchive} />}</> : <><PageError error={error} retry={() => void load()} />{loading && !ready ? <p role="status">正在读取任务…</p> : <TaskBookLayout selected={!!selectedTask} left={<>
- <section className="task-index-panel" aria-label="任务簿"><div className="task-book-toolbar"><strong>我的任务</strong><small>（{personal.length}{partial || searching ? '＋' : ''}）</small><div className="task-book-controls"><button aria-expanded={filtersOpen} onClick={() => setFiltersOpen(v => !v)}><Icon name="filter" size={16} />{listStatus !== 'all' || listLabel.length > 0 ? '已筛选' : '筛选'}</button><button aria-label="刷新任务" title="刷新任务" disabled={loading} onClick={refresh}><Icon name="history" size={17} /></button></div></div>
- {filtersOpen && <div className="task-book-filters"><label>状态<select aria-label="任务状态" value={listStatus} onChange={e => setListStatus(e.target.value)}><option value="all">全部状态</option>{(['failed', 'ready', 'active', 'waiting', 'cancelled'] as const).map(stage => <option key={stage} value={stage}>{taskStageLabels[stage]}</option>)}</select></label><TaskLabels filter value={listLabel} onChange={setListLabel} /><button className="text-button" onClick={() => {
-              setListStatus('all');
-              setListLabel([]);
-            }}>清除</button></div>}
- <div className="task-index">{visiblePersonal.length ? visiblePersonal.map(task => <BookRow key={task.id} task={task} actor={actor} minute={Math.floor(clock / 60000)} selected={selectedId === task.id} onSelect={updateSelection} onDismiss={dismiss} />) : <p className="task-index-empty">{partial || searching ? null : query.trim() ? '没有匹配的任务' : '暂时没有需要处理的任务'}</p>}</div></section>
+ <TaskBookSection title={waitingFirst ? taskStageLabels.waiting : '我的任务'} count={firstRows.length} partial={partial || searching}
+   controls={<div className="task-book-controls">
+     <button aria-expanded={filtersOpen} onClick={() => setFiltersOpen(v => !v)}><Icon name="filter" size={16} />{listStatus !== 'all' || listLabel.length > 0 ? '已筛选' : '筛选'}</button>
+     <button aria-label="刷新任务" title="刷新任务" disabled={loading} onClick={refresh}><Icon name="history" size={17} /></button>
+   </div>}
+   filters={filtersOpen && <div className="task-book-filters">
+     <label>状态<select aria-label="任务状态" value={listStatus} onChange={e => setListStatus(e.target.value)}>
+       <option value="all">全部状态</option>
+       {(['failed', 'ready', 'active', 'waiting', 'cancelled'] as const).map(stage => <option key={stage} value={stage}>{taskStageLabels[stage]}</option>)}
+     </select></label>
+     <TaskLabels filter value={listLabel} onChange={setListLabel} />
+     <button className="text-button" onClick={() => {setListStatus('all'); setListLabel([]);}}>清除</button>
+   </div>}>
+   {firstRows.length ? firstRows.map(renderRow) : <p className="task-index-empty">{partial || searching ? null : query.trim() ? '没有匹配的任务' : '暂时没有需要处理的任务'}</p>}
+ </TaskBookSection>
+ {mine.length > 0 && waiting.length > 0 && <TaskBookSection title={taskStageLabels.waiting} count={waiting.length} partial={partial || searching}>
+   {waiting.map(renderRow)}
+ </TaskBookSection>}
  <TaskCompletionRecord {...completions} />
- <TaskRecommendation listed={visiblePersonal.some(task => task.id === recommendation?.id)} task={recommendation} onSelect={updateSelection} onRefresh={recommendationPool.length > 1 ? () => setRecommendationIndex(index => index + 1) : undefined} />
- </>} detail={selectedTask ? <div className="task-detail-column"><button className="text-button task-detail-back" onClick={() => updateSelection(null)}><Icon name="back" size={16} />返回任务簿</button><TaskScene key={selectedTask.id} task={selectedTask} actor={actor} onChanged={refresh} onOpenArchive={onOpenArchive} /></div> : <aside className="task-scene-empty">{visiblePersonal.length>0 && <h2>选择一项任务</h2>}</aside>} />}</>}
+ <TaskRecommendation listed={waiting.some(task => task.id === recommendation?.id)} task={recommendation} onSelect={updateSelection} onRefresh={recommendationPool.length > 1 ? () => setRecommendationIndex(index => index + 1) : undefined} />
+ </>} detail={selectedTask ? <div className="task-detail-column"><button className="text-button task-detail-back" onClick={() => updateSelection(null)}><Icon name="back" size={16} />返回任务簿</button><TaskScene key={selectedTask.id} task={selectedTask} actor={actor} onChanged={refresh} onOpenArchive={onOpenArchive} /></div> : <aside className="task-scene-empty">{firstRows.length>0 && <h2>选择一项任务</h2>}</aside>} />}</>}
  </main>;
 }
 export type { Task } from '../shared/work-tasks';
