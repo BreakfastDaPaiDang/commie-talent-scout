@@ -11,6 +11,11 @@ try{for(const width of [1440,390]){
  await page.route('**/api/**',route=>fixture({request:()=>route.request(),fulfill:options=>{for(const event of options.json?.events??[])if(event.observation)event.observation.attachments=[{id:'viewer-fixture',width:591,height:3109,mime_type:'image/png',byte_size:1000}];return route.fulfill(options);}}));
  await page.route('**/avatars/**',r=>r.fulfill({status:404,body:''}));await page.route('**/images/viewer-fixture',r=>r.fulfill({contentType:'image/svg+xml',body:svg}));
  await page.goto('http://127.0.0.1:8794/?archive='+archives[0].id,{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'放大图片 1',exact:true}).first().click();const dialog=page.getByRole('dialog',{name:'查看原图'}),image=dialog.locator('img'),viewport=dialog.getByRole('region');await image.evaluate(i=>i.decode());
+ // Decoding can finish before the open dialog's ResizeObserver has sized the canvas.
+ await page.waitForFunction(()=>{
+  const canvas=document.querySelector('dialog[open] .image-reader-canvas');
+  return canvas && canvas.clientWidth>1 && canvas.clientWidth===canvas.parentElement.clientWidth;
+ },undefined,{timeout:5000});
  const initial=await image.boundingBox(),view=await viewport.boundingBox();assert.ok(initial.width>view.width*.8,'long images initially fill the reading width');assert.ok(initial.height>view.height*1.5);assert.ok(Math.abs(initial.height/initial.width-3109/591)<.01);
  await dialog.getByRole('button',{name:'适应窗口',exact:true}).click();assert.ok((await image.boundingBox()).height<=view.height);
  await dialog.getByRole('button',{name:'原始尺寸',exact:true}).click();assert.ok(Math.abs((await image.boundingBox()).width-591)<1);
