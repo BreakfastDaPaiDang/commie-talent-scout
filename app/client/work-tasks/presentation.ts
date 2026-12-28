@@ -36,3 +36,16 @@ export function taskActionTitle(task: Task) {
   const name = task.archive_preview?.name;
   return name && task.title.startsWith(`${name} ${'\u00b7'} `) ? task.title.slice(name.length + 3) : task.title;
 }
+
+// Monthly follow-ups share the same title across people. Keep the stored title
+// intact for editing and avoid repeating names already in a custom title.
+export function taskCardCopy(task: Task) {
+  const archive = task.archive_preview;
+  if ((task.priority ?? 'P2') === 'P2' && archive?.type === 'person' && archive.name) {
+    return {
+      title: task.title.includes(archive.name) ? task.title : `${archive.name} · ${task.title}`,
+      subject: undefined,
+    };
+  }
+  return { title: taskActionTitle(task), subject: archive?.name ?? '未关联档案' };
+}

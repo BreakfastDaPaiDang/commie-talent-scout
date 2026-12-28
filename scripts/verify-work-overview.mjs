@@ -1,5 +1,6 @@
 import {historicalSql} from '../tests/personnel-fixture.mjs';
 import {verifyTaskCreation} from './verify-task-creation.mjs';
+import {verifyTaskCards} from './verify-task-cards.mjs';
 import {verifyMemberBackfill} from './verify-member-backfill.mjs';
 import {verifyFeishuInvitation} from './verify-feishu-invitation.mjs';
 import {verifyScrollHints} from './verify-scroll-hints.mjs';
@@ -276,7 +277,7 @@ try{
  const waitingTask=f.sqlite.prepare("SELECT id FROM work_tasks WHERE status='open' AND owner_id IS NULL LIMIT 1").get();assert.ok(waitingTask);
  for(const width of [1440,390])for(const view of ['book','hall']){
   await page.setViewportSize({width,height:1080});await page.goto(base+'/tasks?task='+waitingTask.id);await page.getByRole('button',{name:'领取任务',exact:true}).waitFor();
-  if(view==='hall'){await page.getByRole('button',{name:'看板大厅',exact:true}).click();await page.locator('.task-board-column[aria-label="待领取"] .task-board-card-main').first().click();}
+  if(view==='hall'){await page.getByRole('button',{name:'看板大厅',exact:true}).click();await page.locator('.task-board-column[aria-label="待接取"] .task-board-card-main').first().click();}
   const scene=page.locator('.task-scene'),actions=scene.locator('.task-scene-actions'),claim=actions.getByRole('button',{name:'领取任务',exact:true});await claim.scrollIntoViewIfNeeded();
   assert.equal(await scene.locator('.task-scene-top .share-link').count(),0);
   const geometry=await actions.evaluate(el=>{const stack=el.querySelector('.task-action-stack').getBoundingClientRect(),claim=el.querySelector(':scope > .primary').getBoundingClientRect(),buttons=el.querySelectorAll('.task-action-stack > button');return {stack:{x:stack.x,y:stack.y,width:stack.width,height:stack.height},claim:{x:claim.x,y:claim.y,width:claim.width,height:claim.height},ordered:buttons[0].getBoundingClientRect().bottom<=buttons[1].getBoundingClientRect().top};});
@@ -305,7 +306,9 @@ try{
  await verifyObservationContainers({page,f,base,archiveId:demo.people[0].id});
  await verifyDisplayModes({browser,page,context,base,taskId:waitingTask.id,archiveId:linkedId,password:fixturePassword,sqlite:f.sqlite});
  await verifyScrollHints({page,f,base});
- await verifyFeishuInvitation({page,f,base});
  await verifyTaskCreation({page,base,f,name:linkedName,archiveId:linkedId});
+ await verifyTaskCards({page,base,f,out});
+ // The invitation test freezes the page clock at QR expiry. Task deadlines need the real server date.
+ await verifyFeishuInvitation({page,f,base});
  assert.deepEqual(errors,[]);writeFileSync(out+'/result.json',JSON.stringify({passed:true,desktop:'1440x1080',mobile:'390x844',realHttp:true,sharedPrototype:true,checks:['bright shared Agent entry and ordered guide, desktop/mobile, real copy reuses credential','single four-chart dashboard without filter toolbar; member comparisons directly below trend','weekly PDF and versioned JSON export on desktop/mobile with escaped data and complete charts','copied link opens the same dashboard; weekly export includes all members','forecast axis integrates slider, tick selection, keyboard and list endpoint on desktop/mobile','focused inspector without repeated stage strip or default forms','inline placement editor without modal, desktop/mobile search/save/cancel','drawer observation save with lost response recovery','observation-based recommendations, no duplicate need editor','adoption with owner/evidence survives lost response, mobile full form','review white resource register and resolve','current-round follow-up attempt stays open with next contact','independent specific work creation','independent resource tool: free purposes, create/edit/reload/delete with history preserved','responsive longest-row fit including 1600-day history','pre-membership rows only','manual gaps','phase placement edit/readback','task create archive association and owner assignment','person/org isolation','mobile save','shared prototype'],errors},null,2));console.log('work-overview: desktop/mobile, real HTTP saves and shared prototype passed');
 }catch(error){await page.screenshot({path:out+'/failure.png',fullPage:true});console.error((await page.locator('body').innerText()).slice(-2200));throw error;}finally{await browser.close();await preview.close();await new Promise(r=>server.close(r));await Promise.all(pending);k.close();f.close();}

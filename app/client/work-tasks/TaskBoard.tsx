@@ -5,10 +5,10 @@ import { monthStartInBeijing } from '../../rules/task-book';
 import { useMemo, useState } from 'react';
 import { type Member } from '../api';
 import { ScopeToolbar } from '../../ui/Workspace';
-import { TaskBoardColumn, TaskBoardCard, type TaskStage } from '../../ui/TaskBook';
+import { TaskBoardColumn, TaskBoardCard, taskStageLabels, type TaskStage } from '../../ui/TaskBook';
 import { type ArchivePreview, type Task } from '../../shared/work-tasks';
-import { labels, recentlyUpdated, priorityFirst, displayDate, taskActionTitle } from './presentation';
-import { TaskInitiator, TaskOwner, TaskSubject } from './TaskCards';
+import { labels, recentlyUpdated, priorityFirst, displayDate } from './presentation';
+import { TaskInitiator, TaskOwner, taskCardHeading } from './TaskCards';
 import { TaskDetailModal } from './TaskDetail';
 export function boardCardStage(task: Task): TaskStage {
   return task.status === 'cancelled'
@@ -94,8 +94,7 @@ export function BoardHall({
           <TaskBoardCard
             key={task.id}
             stage={boardCardStage(task)}
-            title={taskActionTitle(task)}
-            subject={<TaskSubject task={task} />}
+            {...taskCardHeading(task)}
             owner={
               task.owner_id ? (
                 <TaskOwner task={task} viewerId={actor.id} />
@@ -132,7 +131,7 @@ export function BoardHall({
           </div>
           <div>
             <strong>{tasks.filter((task) => task.status === 'open' && !task.owner_id).length}</strong>
-            <span>当前待领取</span>
+            <span>当前待接取</span>
           </div>
           <div className={overdue ? 'urgent' : ''}>
             <strong>{overdue}</strong>
@@ -202,8 +201,8 @@ export function BoardHall({
           />
         </div>
         <div className="task-board-columns">
-          {column('waiting', '待领取', '还没有负责人，等待成员接取', waiting)}
-          {column('active', '进行中', '已有负责人正在推进', active)}
+          {column('waiting', taskStageLabels.waiting, '还没有负责人，等待成员接取', waiting)}
+          {column('active', taskStageLabels.active, '已有负责人正在推进', active)}
           {column(
             'closed',
             '已关闭',

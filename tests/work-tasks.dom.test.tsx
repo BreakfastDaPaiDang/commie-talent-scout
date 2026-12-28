@@ -53,6 +53,43 @@ test('task book keeps the personal action list separate from other members work'
 });
 
 
+test('P2 cards show the person once, including the listed recommendation, and keep other subjects separate', async () => {
+ const f=environment();
+ f.w.history.replaceState(null,'','http://localhost/tasks');
+ const monthly={...task,priority:'P2',owner_id:null,owner_name:null,title:'12月人事跟进',kind:'monthly'};
+ const rows=[
+  monthly,
+  {...task,id:'prefixed',priority:'P2',title:'任务对象 · 联系跟进'},
+  {...task,id:'custom',priority:'P2',title:'任务对象的月度沟通',ready_to_submit:true},
+  {...task,id:'org',priority:'P2',title:'组织合作',archive_preview:{...archive,type:'org',name:'甲组织'}},
+  {...task,id:'none',priority:'P2',title:'整理材料',archive_id:null,archive_preview:undefined},
+  {...task,id:'urgent',priority:'P0',title:'任务对象 · 重要联络'},
+ ];
+ globalThis.fetch=async()=>Response.json({tasks:rows,next_offset:null});
+ try{
+  const {WorkTasksPage}=await import('../app/client/WorkTasksPage');
+  await act(async()=>f.root.render(<WorkTasksPage actor={actor} onOpenArchive={()=>{}}/>));
+  const {document}=f.w;
+  const expected='任务对象 · 12月人事跟进';
+  assert.equal(document.querySelector('.task-recommendation h3')?.textContent,expected);
+  assert.equal(document.querySelector('.task-list-row.stage-waiting .task-index-status')?.textContent,'待接取');
+  assert.equal(document.querySelector('.task-list-row.stage-active .task-index-status')?.textContent,'已接取');
+  assert.equal(document.querySelector('.task-list-row.stage-ready .task-index-status')?.textContent,'待提交');
+  for(const selector of ['.task-row-title strong','.task-board-card h3']){
+   const titles=[...document.querySelectorAll(selector)];
+   assert.equal(titles.length,rows.length);
+   for(const title of [expected,'任务对象 · 联系跟进','任务对象的月度沟通']){
+    const card=titles.find(el=>el.textContent===title)?.closest('button');
+    assert.equal(card?.textContent?.split('任务对象').length,2,title);
+   }
+   for(const [title,subject] of [['组织合作','甲组织'],['整理材料','未关联档案'],['重要联络','任务对象']]){
+    assert.ok(titles.find(el=>el.textContent===title)?.closest('button')?.textContent?.includes(subject));
+   }
+   if(selector.includes('task-row'))await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='看板大厅')!.click());
+  }
+ }finally{await f.close();}
+});
+
 test('hall defaults to 30 days of closures, can show 90 or all, and resets without hiding old open work',async()=>{
  const f=environment();f.w.history.replaceState(null,'','http://localhost/tasks');
  const fixtureTime=Date.now();
@@ -67,17 +104,17 @@ test('hall defaults to 30 days of closures, can show 90 or all, and resets witho
   await act(async()=>{f.root.render(<WorkTasksPage actor={actor} onOpenArchive={()=>{}}/>);});
   await act(async()=>{[...f.w.document.querySelectorAll('button')].find(b=>b.textContent==='看板大厅')!.click();});
   const titles=()=>[...f.w.document.querySelectorAll('.task-board-card h3')].map(x=>x.textContent);
-  assert.deepEqual(titles(),['长期开放','关闭10']);
+  assert.deepEqual(titles(),['任务对象 · 长期开放','任务对象 · 关闭10']);
   assert.ok(f.w.document.body.textContent!.includes('最近 30 天内关闭的任务'));
   await act(async()=>{f.w.document.querySelector<HTMLButtonElement>('.filter-toggle')!.click();});
   const select=f.w.document.querySelector('[aria-label="已关闭任务范围"]') as unknown as HTMLSelectElement;
   assert.equal(select.value,'30');
   await act(async()=>{select.value='90';select.dispatchEvent(new f.w.Event('change',{bubbles:true}));});
-  assert.deepEqual(titles(),['长期开放','关闭10','关闭60']);
+  assert.deepEqual(titles(),['任务对象 · 长期开放','任务对象 · 关闭10','任务对象 · 关闭60']);
   await act(async()=>{select.value='all';select.dispatchEvent(new f.w.Event('change',{bubbles:true}));});
   assert.equal(titles().length,4);
   await act(async()=>{[...f.w.document.querySelectorAll('button')].find(b=>b.textContent==='重置筛选')!.click();});
-  assert.equal(select.value,'30');assert.deepEqual(titles(),['长期开放','关闭10']);
+  assert.equal(select.value,'30');assert.deepEqual(titles(),['任务对象 · 长期开放','任务对象 · 关闭10']);
  }finally{await f.close();}
 });
 
@@ -99,13 +136,13 @@ test('task defaults put higher priorities first, retain manual hall sorting and 
  globalThis.fetch=async()=>Response.json({tasks:rows,next_offset:null});
  try{
   const {WorkTasksPage}=await import('../app/client/WorkTasksPage');await act(async()=>f.root.render(<WorkTasksPage actor={actor} onOpenArchive={()=>{}}/>));
-  const expected=['紧急任务','重要新任务','重要旧任务','常规新任务'];
+  const expected=['紧急任务','重要新任务','重要旧任务','任务对象 · 常规新任务'];
   assert.deepEqual([...f.w.document.querySelectorAll('.task-row-title strong')].map(e=>e.textContent),expected);
   await act(async()=>[...f.w.document.querySelectorAll('button')].find(b=>b.textContent==='看板大厅')!.click());
   const titles=()=>[...f.w.document.querySelectorAll('.task-board-card h3')].map(e=>e.textContent);assert.deepEqual(titles(),expected);
   await act(async()=>f.w.document.querySelector<HTMLButtonElement>('.filter-toggle')!.click());
   const sort=f.w.document.querySelector('[aria-label="任务排序"]') as unknown as HTMLSelectElement;assert.equal(sort.value,'priority');
-  await act(async()=>{sort.value='updated';sort.dispatchEvent(new f.w.Event('change',{bubbles:true}));});assert.equal(titles()[0],'常规新任务');
+  await act(async()=>{sort.value='updated';sort.dispatchEvent(new f.w.Event('change',{bubbles:true}));});assert.equal(titles()[0],'任务对象 · 常规新任务');
   await act(async()=>[...f.w.document.querySelectorAll('button')].find(b=>b.textContent==='重置筛选')!.click());assert.equal(sort.value,'priority');assert.deepEqual(titles(),expected);
  }finally{await f.close();}
 });
@@ -139,9 +176,9 @@ test('task book filters every actual label independently of legacy kind and pres
   const toggle=async(name:string)=>act(async()=>[...f.w.document.querySelectorAll<HTMLLabelElement>('.task-label-results label')].find(e=>e.textContent===name)!.querySelector<HTMLInputElement>('input')!.click());
   const titles=()=>[...f.w.document.querySelectorAll('.task-row-title strong')].map(e=>e.textContent);
   const choose=async(selector:HTMLSelectElement,value:string)=>act(async()=>{selector.value=value;selector.dispatchEvent(new f.w.Event('change',{bubbles:true}));});
-  await toggle('月度沟通');assert.deepEqual(new Set(titles()),new Set(['月度进行中','月度待接取']));
-  await choose(f.w.document.querySelector('[aria-label="任务状态"]') as unknown as HTMLSelectElement,'active');assert.deepEqual(titles(),['月度进行中']);
-  await toggle('接触跟进');await toggle('月度沟通');assert.deepEqual(titles(),['月度进行中']);assert.equal(f.w.document.querySelector('.task-progress-total strong')?.textContent,'1');
+  await toggle('月度沟通');assert.deepEqual(new Set(titles()),new Set(['任务对象 · 月度进行中','任务对象 · 月度待接取']));
+  await choose(f.w.document.querySelector('[aria-label="任务状态"]') as unknown as HTMLSelectElement,'active');assert.deepEqual(titles(),['任务对象 · 月度进行中']);
+  await toggle('接触跟进');await toggle('月度沟通');assert.deepEqual(titles(),['任务对象 · 月度进行中']);assert.equal(f.w.document.querySelector('.task-progress-total strong')?.textContent,'1');
   await act(async()=>[...f.w.document.querySelectorAll<HTMLButtonElement>('.task-book-filters button')].find(e=>e.textContent==='清除')!.click());assert.equal(titles().length,3);
  }finally{await f.close();}
 });
@@ -159,7 +196,7 @@ test('task book groups processing states before priority and never groups by leg
  globalThis.fetch=async()=>Response.json({tasks:rows,next_offset:null});
  try{
   const {WorkTasksPage}=await import('../app/client/WorkTasksPage');await act(async()=>f.root.render(<WorkTasksPage actor={actor} onOpenArchive={()=>{}}/>));
-  assert.deepEqual([...f.w.document.querySelectorAll('.task-row-title strong')].map(e=>e.textContent),['关闭 P2','取消 P2','提交 P2','进行 P0','进行 P2','等待 P0']);
+  assert.deepEqual([...f.w.document.querySelectorAll('.task-row-title strong')].map(e=>e.textContent),['任务对象 · 关闭 P2','任务对象 · 取消 P2','任务对象 · 提交 P2','进行 P0','任务对象 · 进行 P2','等待 P0']);
  }finally{await f.close();}
 });
 

@@ -8,7 +8,7 @@ import { type Member } from "./api";
 import { PageError } from "./ConnectionPages";
 import { Icon } from "../ui/icons";
 import { ArchiveHead } from "../ui/Workspace";
-import { TaskCompletionRecord, TaskBookLayout } from "../ui/TaskBook";
+import { TaskCompletionRecord, TaskBookLayout, taskStageLabels } from "../ui/TaskBook";
 import { type Task, type ArchivePreview } from '../shared/work-tasks';
 import { priorityFirst, taskStage } from './work-tasks/presentation';
 import { CreateTask } from './work-tasks/TaskCreation';
@@ -116,7 +116,7 @@ export function WorkTasksPage({
  {selectedId && !loading && !error && !selectedTask && <p className="form-error" role="alert">该任务不存在或当前不可见。<button className="text-button" onClick={() => updateSelection(null)}>返回任务簿</button></p>}
  {view === 'hall' ? <><PageError error={error} retry={() => void load()} />{loading && !ready ? <p role="status">正在读取任务…</p> : <BoardHall closedRange={closedRange} setClosedRange={setClosedRange} tasks={tasks} searchTasks={searchTasks} actor={actor} selectedTask={selectedTask} onSelect={updateSelection} onChanged={refresh} onOpenArchive={onOpenArchive} />}</> : <><PageError error={error} retry={() => void load()} />{loading && !ready ? <p role="status">正在读取任务…</p> : <TaskBookLayout selected={!!selectedTask} left={<>
  <section className="task-index-panel" aria-label="任务簿"><div className="task-book-toolbar"><strong>我的任务</strong><small>（{personal.length}{partial || searching ? '＋' : ''}）</small><div className="task-book-controls"><button aria-expanded={filtersOpen} onClick={() => setFiltersOpen(v => !v)}><Icon name="filter" size={16} />{listStatus !== 'all' || listLabel.length > 0 ? '已筛选' : '筛选'}</button><button aria-label="刷新任务" title="刷新任务" disabled={loading} onClick={refresh}><Icon name="history" size={17} /></button></div></div>
- {filtersOpen && <div className="task-book-filters"><label>状态<select aria-label="任务状态" value={listStatus} onChange={e => setListStatus(e.target.value)}><option value="all">全部状态</option><option value="failed">未完成关闭</option><option value="ready">待提交</option><option value="active">进行中</option><option value="waiting">待接取</option><option value="cancelled">已取消</option></select></label><TaskLabels filter value={listLabel} onChange={setListLabel} /><button className="text-button" onClick={() => {
+ {filtersOpen && <div className="task-book-filters"><label>状态<select aria-label="任务状态" value={listStatus} onChange={e => setListStatus(e.target.value)}><option value="all">全部状态</option>{(['failed', 'ready', 'active', 'waiting', 'cancelled'] as const).map(stage => <option key={stage} value={stage}>{taskStageLabels[stage]}</option>)}</select></label><TaskLabels filter value={listLabel} onChange={setListLabel} /><button className="text-button" onClick={() => {
               setListStatus('all');
               setListLabel([]);
             }}>清除</button></div>}
