@@ -19,6 +19,8 @@ export async function verifyQQHandoff(context,base,out){
    await page.reload();
    const panel=page.locator('.qq-handoff');
    await panel.waitFor();
+   assert.equal(await panel.getByRole('heading',{name:/写观察.*复制 QQ 聊天记录/}).count(),1);
+   assert.match(await panel.locator('p').innerText(),/观察草稿/);
    assert.equal(await panel.locator('summary,input,a[download],textarea').count(),0);
    assert.equal(await panel.getByRole('button').count(),1);
    assert.equal(await panel.getByRole('link',{name:/封号风险/}).count(),1);
@@ -30,6 +32,7 @@ export async function verifyQQHandoff(context,base,out){
    const prompt=await page.evaluate(()=>window.qqTestCopy);
    assert.match(prompt,/NapCat-Framework-QCE-v6\.4\.4\.zip/);
    assert.match(prompt,/qq_history\.py[\s\S]+qq_send\.py[\s\S]+--allow-send/);
+   assert.match(prompt,/接好后我能帮你做什么[\s\S]+不执行示例/);
    assert.doesNotMatch(prompt,/Bearer |cts_|--no-group/);
    await page.evaluate(()=>window.qqTestFail=true);
    await copy.click();

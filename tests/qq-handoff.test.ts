@@ -15,5 +15,6 @@ test('QQ 接入包含本机安装和逐条确认，散列对应实际分发内�
  for(const part of ['napiLoader.bat','127.0.0.1:6099','QCE_SERVER_PORT=41653','mcp==1.26.0','--allow-send','qq_status','qq_group_history','qq_private_history','qq_preview_text','qq_send_text','弹窗逐条确认','不读聊天、不发消息']){
   assert.ok(prompt.includes(part),part);
  }
+ assert.match(prompt,/最后请主动告诉我[\s\S]+qq_status[\s\S]+观察草稿[\s\S]+不执行示例/);
  assert.ok(!/--no-group|Authorization|Bearer |cts_|[A-Z]:\\Users\\/.test(prompt));
 });

@@ -16,11 +16,14 @@
 
 .agent-onboarding .agent-connect-steps{margin-top:24px}.agent-onboarding .agent-elephant{margin-bottom:0}
 
-.qq-handoff{margin-top:14px}
+.qq-handoff{margin-top:28px;padding-top:24px;border-top:1px solid var(--theme-line,#dedbd8)}
+.agent-copy .qq-handoff h2{margin:0 0 6px;font-size:22px;letter-spacing:normal;white-space:normal;text-wrap:balance}
+.agent-copy .qq-handoff p{margin:0 0 14px;font-size:16px;line-height:1.7}
+.agent-copy .qq-handoff [role=status]{margin:8px 0 0;font-size:14px}
 .qq-actions{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
 .qq-actions .button{display:inline-flex;align-items:center;gap:7px;color:var(--theme-text,#262321);border:1px solid var(--theme-line,#ccc);background:var(--theme-surface,white)}
 .qq-actions .button:hover{border-color:var(--red)}
-.qq-actions a,.agent-copy .qq-handoff p{font-size:13px;color:var(--theme-muted,#69625c)}
+.qq-actions a{font-size:13px;color:var(--theme-muted,#69625c)}
 .qq-actions a:hover{text-decoration:underline;text-underline-offset:3px}
 .qq-manual{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:12px}
 .qq-manual textarea{width:100%;overflow-wrap:anywhere}
