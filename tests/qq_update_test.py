@@ -1,6 +1,8 @@
 """Use disposable test keys and packages. No QQ, network, or release credentials."""
 import hashlib
 import io
+import os
+import subprocess
 import json
 from pathlib import Path
 import sys
@@ -19,6 +21,27 @@ import qq_manager as manager
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+@unittest.skipUnless(os.name=="nt","Windows launcher")
+class WindowsLaunch(unittest.TestCase):
+    def test_batch_resolves_without_path_search(self):
+        with tempfile.TemporaryDirectory(prefix="QQ 启动 ") as tmp:
+            root = Path(tmp)
+            exe = root/"Program Files/Tencent/QQNT/QQ.exe"
+            exe.parent.mkdir(parents=True)
+            exe.touch()
+            (root/"napiLoader.bat").write_bytes(
+                b'@echo off\r\nchcp 65001 >nul\r\necho %~1>target.txt\r\n')
+            children=[]
+            popen=subprocess.Popen
+            def record(*args,**kwargs):
+                children.append(popen(*args,**kwargs))
+                return children[-1]
+            with patch.dict(os.environ,ProgramFiles=str(root/"Program Files"),NoDefaultCurrentDirectoryInExePath="1"),patch.object(subprocess,"Popen",side_effect=record):
+                manager.start(root)
+            self.assertEqual(children[0].wait(timeout=6),0)
+            self.assertEqual(Path((root/"target.txt").read_text("utf8").strip()),exe)
 
 
 class Updates(unittest.TestCase):

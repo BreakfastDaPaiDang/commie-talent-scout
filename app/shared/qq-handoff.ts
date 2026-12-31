@@ -1,7 +1,7 @@
 import {qceTool} from './auxiliary-tools.ts';
 
 export const qqBase = 'https://scout.dapaidang.org/qq-mcp/';
-export const managerHash = 'ddebeb7fcdfd7212c6ae4fbb719faf94dbd989953fc625c7106156c8f78e96f5';
+export const managerHash = '3d0489378485f71a2ad9c6981303cb02c43ef6c14f8f3a736ed1bc0d6ea6b81c';
 
 export function qqPrompt(){
  return [

@@ -269,7 +269,7 @@ def start(root):
         raise FileNotFoundError("QQ.exe")
     env = dict(os.environ, QCE_NO_AUTO_OPEN="1", QCE_SERVER_PORT="41653", QCE_BRIDGE_PORT="41654",
                QCE_CONFIG_DIR=str(Path(os.environ["LOCALAPPDATA"])/"QCE-Framework-User"))
-    subprocess.Popen([str(Path(os.environ["SystemRoot"])/"System32/cmd.exe"),"/d","/c","napiLoader.bat",str(exe)],cwd=root,env=env,
+    subprocess.Popen([str(Path(os.environ["SystemRoot"])/"System32/cmd.exe"),"/d","/c",r".\napiLoader.bat",str(exe)],cwd=root,env=env,
                      creationflags=subprocess.CREATE_NO_WINDOW,stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 
