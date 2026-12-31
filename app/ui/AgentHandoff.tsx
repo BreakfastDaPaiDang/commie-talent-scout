@@ -1,4 +1,5 @@
 import {dshDesktop} from '../shared/dsh-desktop';
+import {QQHandoff} from './QQHandoff';
 import './agent-onboarding.css';
 
 function AgentOnboarding(){
@@ -11,5 +12,5 @@ function AgentOnboarding(){
 }
 
 export function AgentHandoff({onCopy,busy=false,copied=false,fallback='',error='',onNew}:{onCopy:()=>void;busy?:boolean;copied?:boolean;fallback?:string;error?:string;onNew?:()=>void}){
- return <section className="agent-simple agent-guided"><div className="agent-copy"><section className="agent-invitation"><h1>如果你被难住了<br/>不妨想想<br/>AI会怎么做？</h1></section><h2 className="agent-handoff-title">整理资料，交给 Agent。</h2><p>让它帮你查档案、整理材料、写观察。</p><p>仅发给你要授权的 Agent，无需它操作浏览器。</p><button className="button primary" disabled={busy} onClick={onCopy}>{busy?'正在准备接入…':'复制提示词给 Agent'}</button>{error&&<p className="form-error" role="alert">{error}</p>}{copied&&<p role="status">接入信息已复制，粘贴给 Agent 即可。</p>}{fallback&&<div className="copy-fallback"><label>请选择下方接入信息复制<textarea readOnly value={fallback} onFocus={e=>e.currentTarget.select()} rows={12}/></label></div>}{onNew&&<div className="inline-actions"><button className="button quiet" disabled={busy} onClick={onNew}>为另一个 Agent 复制</button><a className="text-button" href="/account/connections">管理连接</a></div>}<AgentOnboarding/></div><div className="agent-art" aria-hidden="true"><img src="/art/agent-handoff-v3.png" alt=""/></div></section>;
+ return <section className="agent-simple agent-guided"><div className="agent-copy"><section className="agent-invitation"><h1>如果你被难住了<br/>不妨想想<br/>AI会怎么做？</h1></section><h2 className="agent-handoff-title">整理资料，交给 Agent。</h2><p>让它帮你查档案、整理材料、写观察。</p><p>仅发给你要授权的 Agent，无需它操作浏览器。</p><button className="button primary" disabled={busy} onClick={onCopy}>{busy?'正在准备接入…':'复制提示词给 Agent'}</button>{error&&<p className="form-error" role="alert">{error}</p>}{copied&&<p role="status">接入信息已复制，粘贴给 Agent 即可。</p>}{fallback&&<div className="copy-fallback"><label>请选择下方接入信息复制<textarea readOnly value={fallback} onFocus={e=>e.currentTarget.select()} rows={12}/></label></div>}{onNew&&<div className="inline-actions"><button className="button quiet" disabled={busy} onClick={onNew}>为另一个 Agent 复制</button><a className="text-button" href="/account/connections">管理连接</a></div>}<QQHandoff/><AgentOnboarding/></div><div className="agent-art" aria-hidden="true"><img src="/art/agent-handoff-v3.png" alt=""/></div></section>;
 }

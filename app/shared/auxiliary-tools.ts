@@ -1,4 +1,6 @@
 export const qceTool = {
+  termsUrl: 'https://ti.qq.com/agreement/index.html',
+  risk: 'QQ 限制第三方读取和程序代发。即使只读，也可能被限制登录、发消息或封号。',
   name: 'QQ Chat Exporter',
   releaseUrl: 'https://github.com/shuakami/qq-chat-exporter/releases/latest',
   docsUrl: 'https://shuakami.github.io/qq-chat-exporter/docs/index.html',

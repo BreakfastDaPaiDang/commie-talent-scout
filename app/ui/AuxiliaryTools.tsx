@@ -12,6 +12,7 @@ export function AuxiliaryTools(){
         <p className="auxiliary-platform">Windows · Framework 版</p>
         <h2 id="qce-title">{qceTool.name}</h2>
         <p>导出 QQ 私聊与群聊记录，保留发言人和时间。选好需要的片段，复制给 AI，继续整理人物观察和标签。</p>
+        <p>{qceTool.risk} <a href={qceTool.termsUrl} target="_blank" rel="noopener noreferrer">查看 QQ 协议第 8 条</a></p>
         <a className="button primary" href={qceTool.releaseUrl} target="_blank" rel="noopener noreferrer">前往 GitHub 下载<Icon name="arrow"/></a>
       </div>
       <section className="auxiliary-tutorial" aria-labelledby="qce-steps">

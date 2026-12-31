@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {verifyQQHandoff} from './verify-qq-handoff.mjs';
 import {createServer} from 'node:http';
 import {readFileSync,existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import {resolve,extname,sep} from 'node:path';
@@ -47,6 +48,8 @@ await api('/archive-tags/update',{archive_id:subject.id,expected_version:subject
 const todo=await api('/work-tasks/create',{archive_id:subject.id,kind:'custom',title:'验证默认任务',purpose:'检查打开网站后直接看到工作',delivery:'保存验收结果',deadline_at:'2099-01-01T00:00:00.000Z'});
 const report=[];
 try{
+ await verifyQQHandoff(context,base,out);
+ report.push({qqHandoff:true});
  for(const width of [1440,390]){
   await page.setViewportSize({width,height:1000});
   for(const [name,path,selector] of [

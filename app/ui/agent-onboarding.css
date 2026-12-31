@@ -15,3 +15,30 @@
 .support-content.agent-page{width:100%;max-width:none;margin:0;padding:0;height:calc(100dvh - var(--nav-height));overflow-y:auto;background:var(--page-bg)}.agent-page .agent-simple.agent-guided{align-items:start;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:65px;padding:40px 40px 80px;max-width:1600px;margin:0 auto}.agent-guided .agent-art{margin-top:120px}.agent-guided .agent-invitation h1{font-size:clamp(42px,4.5vw,68px);font-weight:700;line-height:1.25;letter-spacing:-.035em;margin:0 0 25px;color:var(--theme-text,#262321)}.agent-guided .agent-invitation h2{font-size:16px;line-height:1.5;font-weight:650;letter-spacing:0;white-space:normal;margin:0 0 12px}.agent-connect-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;list-style:none;counter-reset:connect;padding:0;margin:0}.agent-connect-steps li{counter-increment:connect;border-top:2px solid #d84b3f;padding-top:10px;min-width:0}.agent-connect-steps li:before{content:'0' counter(connect);display:block;color:var(--theme-warm-text,#c13c31);font-size:12px;font-weight:650;margin-bottom:7px}.agent-connect-steps b{font-size:15px;display:block}.agent-connect-steps span{font-size:12px;color:var(--theme-muted,#7e736d);display:block;line-height:1.7;margin-top:5px}.agent-elephant{margin:18px 0 30px;color:var(--theme-muted,#807773)}.agent-elephant small{font-size:12px;line-height:1.7;display:block}.agent-guided .agent-handoff-title{font-size:28px;white-space:normal;line-height:1.4;letter-spacing:0;margin:0 0 13px}.agent-guided .agent-copy>.button{margin-top:20px}@media(max-width:800px){.agent-page .agent-simple.agent-guided{grid-template-columns:minmax(0,1fr);padding:20px 20px 50px;min-height:0}.agent-guided .agent-art{display:none}.agent-guided .agent-invitation h1{font-size:36px}.agent-connect-steps{gap:12px}.agent-connect-steps b{font-size:14px}.agent-connect-steps span{font-size:11px}.agent-guided .agent-handoff-title{font-size:25px}.agent-guided .agent-copy>p{font-size:15px}}
 
 .agent-onboarding .agent-connect-steps{margin-top:24px}.agent-onboarding .agent-elephant{margin-bottom:0}
+
+.qq-handoff{margin-top:24px;border-block:1px solid var(--theme-line,#dedbd8);color:var(--theme-text,#262321)}
+.qq-handoff summary{display:flex;align-items:center;gap:11px;cursor:pointer;padding:16px 0;list-style:none}
+.qq-handoff summary::-webkit-details-marker{display:none}
+.qq-handoff summary:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+.qq-handoff summary svg:first-child{color:var(--red)}
+.qq-handoff summary span{font-size:13px;color:var(--theme-muted,#69625c)}
+.qq-handoff summary svg:last-child{margin-left:auto}
+.qq-handoff[open] summary svg:last-child{transform:rotate(180deg)}
+.qq-settings{display:grid;gap:14px;padding-bottom:18px;font-size:15px;grid-template-columns:minmax(0,1fr)}
+.agent-copy .qq-settings p{margin:0;font-size:15px;line-height:1.65}
+.qq-settings a{color:var(--theme-warm-text,#ac352b);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.qq-actions span{display:inline-flex;gap:14px}
+.qq-settings aside{display:flex;align-items:flex-start;gap:9px;padding:12px 14px;background:var(--theme-red-soft,#fff2ee);color:var(--theme-warm-text,#962e23);font-size:14px;line-height:1.7;border-radius:5px}
+.qq-settings aside svg{flex:none;margin-top:3px}
+.qq-settings fieldset,.qq-actions{display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap}
+.qq-settings fieldset{margin:0;border:none;min-width:0;padding:0}
+.qq-settings legend{padding:0;font-weight:650;margin-bottom:8px}
+.qq-settings label{display:flex;gap:7px;align-items:center;cursor:pointer}
+.qq-settings input[type=checkbox]{margin:0;width:17px;height:17px;accent-color:var(--red)}
+.qq-actions .button{display:inline-flex;align-items:center;gap:7px;color:var(--theme-text,#262321);border:1px solid var(--theme-line,#ccc);background:var(--theme-surface,white)}
+.qq-actions .button:hover{border-color:var(--red)}
+.qq-actions a,.agent-copy .qq-settings .qq-note{font-size:13px}
+.agent-copy .qq-settings .qq-note{color:var(--theme-muted,#69625c)}
+.qq-settings .qq-manual{display:grid;grid-template-columns:minmax(0,1fr)}
+.qq-manual textarea{width:100%;overflow-wrap:anywhere}
+@media(max-width:450px){.qq-handoff summary{gap:6px}.qq-handoff summary span{font-size:12px}.qq-settings fieldset{gap:12px}.qq-actions{gap:12px}}
