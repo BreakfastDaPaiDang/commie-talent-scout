@@ -14,21 +14,6 @@ class SendError(Exception):
     pass
 
 
-def confirm(peer, text):
-    """Require a local user's choice, separate from the agent's two tool calls."""
-    import subprocess
-    import sys
-    try:
-        result = subprocess.run(
-            [sys.executable, "-I", "-X", "utf8", str(Path(__file__).resolve())],
-            input=json.dumps([peer["kind"], peer["number"], peer["name"], text]),
-            text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=55,
-            creationflags=subprocess.CREATE_NO_WINDOW)
-        return result.returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-
-
 class Outbox:
     def __init__(self):
         self.pending = {}
@@ -43,7 +28,7 @@ class Outbox:
         with self.lock:
             self.pending = {k:v for k,v in self.pending.items() if v[0] > now}
             if len(self.pending) >= 20:
-                raise SendError("待确认预览过多，请稍后再试。")
+                raise SendError("未使用的预览过多，请稍后再试。")
             self.pending[key] = (now + 300, peer.copy(), text)
         return {"sent": False, "preview_id": key, "valid_seconds": 300,
                 "kind": peer["kind"], "number": peer["number"], "name": peer["name"], "text": text}
@@ -62,10 +47,6 @@ class Outbox:
             action, params = "send_private_msg", {"user_id": number}
         else:
             raise SendError("收件人类型错误，未发送。")
-        if not confirm(peer, text):
-            raise SendError("本机未确认，未发送。")
-        if time.monotonic() >= deadline or resolve(peer["kind"], number) != peer:
-            raise SendError("预览过期或账号、收件人已改变，未发送。")
         params["message"] = [{"type":"text", "data":{"text": text}}]
         with bridge as client:
             if time.monotonic() >= deadline:
@@ -166,42 +147,3 @@ class Bridge:
 
     def __exit__(self, *args):
         self.close()
-
-def dialog():
-    import sys
-    import tkinter as tk
-    from tkinter.scrolledtext import ScrolledText
-
-    kind, number, name, text = json.load(sys.stdin)
-    root = tk.Tk()
-    root.title("确认 QQ 发送")
-    root.attributes("-topmost", True)
-    root.geometry("520x400")
-    approved = False
-
-    def accept():
-        nonlocal approved
-        approved = True
-        root.destroy()
-
-    address = "QQ群" if kind == "group" else "QQ 好友"
-    tk.Label(root, text=f"{address}  {number}", font=("Microsoft YaHei", 15, "bold")).pack(pady=(14, 0))
-    tk.Label(root, text=" ".join(str(name).split())[:60], wraplength=460).pack()
-    controls = tk.Frame(root)
-    controls.pack(side="bottom", fill="x", padx=18, pady=12)
-    tk.Button(controls, text="发送这条文字", command=accept).pack(side="right")
-    cancel = tk.Button(controls, text="取消", command=root.destroy)
-    cancel.pack(side="right", padx=10)
-    cancel.focus_set()
-    content = ScrolledText(root, wrap="char", font=("Microsoft YaHei", 11))
-    content.insert("1.0", text)
-    content.configure(state="disabled")
-    content.pack(fill="both", expand=True, padx=18, pady=8)
-    root.bind("<Escape>", lambda event: root.destroy())
-    root.after(50000, root.destroy)
-    root.mainloop()
-    return 0 if approved else 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(dialog())

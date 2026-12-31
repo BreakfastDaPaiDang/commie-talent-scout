@@ -1,6 +1,6 @@
 # 原型到正式前端
 
-2026-12-31（#200，更新 #198、#199）。共享 AgentHandoff 主按钮下方用写观察时反复复制聊天记录的场景引出「复制 QQ 接入提示词」和简短风险链接。静态提示词交给本机 Agent 准备 QCE Framework、Python 和适配器，并核对身份和权限。接入结束时按实测能力介绍用法，只展示示例。网站不探测本机服务。运行 `node --experimental-transform-types scripts/verify-whale-home-live.mjs` 验证真实会话下的独立复制、手动复制、失败重试和三种宽度。Windows 本机适配器用 Python 3.12、mcp 1.26.0 和 psutil 7.2.2 执行 `python -X utf8 tests/qq_mcp_test.py`，发送和确认均为模拟。
+2026-12-31（#200，更新 #198、#199）。共享 AgentHandoff 主按钮下方用写观察时反复复制聊天记录的场景引出「复制 QQ 接入提示词」和简短风险链接。静态提示词交给本机 Agent 准备 QCE Framework、Python 和适配器，并核对身份和权限。接入结束时按实测能力介绍用法，只展示示例。网站不探测本机服务。运行 `node --experimental-transform-types scripts/verify-whale-home-live.mjs` 验证真实会话下的独立复制、手动复制、失败重试和三种宽度。Windows 本机适配器用 Python 3.12、mcp 1.26.0 和 psutil 7.2.2 执行 `python -X utf8 tests/qq_mcp_test.py`，发送用模拟接口。#201 移除发送前的人工弹窗，Agent 自动核对预览。只要求预览时不得发送。
 
 2026-12-29（#197）按用户标注，任务簿恢复原有状态标志和「进行中」文案，上方为「我的任务」，下方为「待接取」。两组沿用同款标题和面板，间隔 16px，按筛选结果各自计数。只有一组有任务时仅显示该组，筛选和刷新始终在第一组。任务簿、推荐任务和看板的 P2 人物任务标题保留姓名，已有姓名的标题不再拼接。真实接口验收由 `verify-work-overview.mjs` 调用 `verify-task-cards.mjs`，覆盖同名月度任务、手机领取和交还、刷新、分组间距、日夜模式及 1440、390、320px 下的任务簿与看板。
 

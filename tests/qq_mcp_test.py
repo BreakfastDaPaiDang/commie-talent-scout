@@ -108,7 +108,6 @@ class Isolation(unittest.TestCase):
 
 class Sending(unittest.TestCase):
     def setUp(self):
-        self.confirm = self.enterContext(patch.object(send,"confirm",return_value=True))
         self.box=send.Outbox()
         self.peer=dict(kind="private",number="123456",owner="me",name="测试",uid="friend")
         self.bridge=MagicMock()
@@ -143,19 +142,20 @@ class Sending(unittest.TestCase):
             self.assertRaises(send.SendError,self.box.send,key,"123456",lambda *_:self.peer,self.bridge)
         self.call.assert_not_called()
 
-    def test_declined(self):
-        self.confirm.return_value=False
-        key=self.box.preview(self.peer,"文字")["preview_id"]
-        args=(key,"123456",lambda *_:self.peer,self.bridge)
-        self.assertRaises(send.SendError,self.box.send,*args)
-        self.bridge.__enter__.assert_not_called()
-        self.assertRaises(send.SendError,self.box.send,*args)
+    def test_no_confirmation_process(self):
+        with patch("subprocess.run",side_effect=AssertionError("unexpected dialog")):
+            preview=self.box.preview(self.peer,"文字")
+            self.assertFalse(preview["sent"])
+            self.bridge.__enter__.assert_not_called()
+            result=self.box.send(preview["preview_id"],"123456",lambda *_:self.peer,self.bridge)
+            self.assertTrue(result["sent"])
+            self.call.assert_called_once()
 
-    def test_changed_after_local_confirmation(self):
-        key=self.box.preview(self.peer,"文字")["preview_id"]
-        resolve=MagicMock(side_effect=[self.peer, self.peer | dict(owner="someone else")])
-        self.assertRaises(send.SendError,self.box.send,key,"123456",resolve,self.bridge)
-        self.bridge.__enter__.assert_not_called()
+    def test_expired_while_connecting(self):
+        with patch("qq_send.time.monotonic",side_effect=[0,299,300]):
+            key=self.box.preview(self.peer,"文字")["preview_id"]
+            self.assertRaises(send.SendError,self.box.send,key,"123456",lambda *_:self.peer,self.bridge)
+        self.call.assert_not_called()
 
     def test_no_retry(self):
         key=self.box.preview(self.peer,"文字")["preview_id"]

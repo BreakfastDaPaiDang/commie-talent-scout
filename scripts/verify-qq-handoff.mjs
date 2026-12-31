@@ -33,7 +33,8 @@ export async function verifyQQHandoff(context,base,out){
    assert.match(prompt,/NapCat-Framework-QCE-v6\.4\.4\.zip/);
    assert.match(prompt,/qq_history\.py[\s\S]+qq_send\.py[\s\S]+--allow-send/);
    assert.match(prompt,/接好后我能帮你做什么[\s\S]+不执行示例/);
-   assert.doesNotMatch(prompt,/Bearer |cts_|--no-group/);
+   assert.match(prompt,/自行核对[\s\S]+直接调用 qq_send_text[\s\S]+仅要求预览或起草时不得发送/);
+   assert.doesNotMatch(prompt,/弹窗|tkinter|Bearer |cts_|--no-group/);
    await page.evaluate(()=>window.qqTestFail=true);
    await copy.click();
    const manual=panel.getByRole('textbox');
