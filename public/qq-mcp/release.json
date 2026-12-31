@@ -1,14 +1,14 @@
 {
   "release": {
-    "sequence": 1,
+    "sequence": 2,
     "framework": {
       "version": "6.4.4",
       "sha256": "c065e2402b7230dd8a19ca079aa3477c91b8c037dda3c11c58d1b59d17b82aad"
     },
     "files": {
-      "qq_history.py": "b180f195743798a82ea6b92e2cd393a147ee745c46330177400b32310b9e7bb4",
-      "qq_send.py": "0e6c491da05c924cc1a935e2531b2c9d7a94df04a5be66d50a22fe376b09d278"
+      "qq_history.py": "9cff93cf233842fc5765af97fd07d36cb4508136a507b149d3985cdc9fe16bd6",
+      "qq_send.py": "233c15df10d47c7cd057dcc2d637a1825291d7ded760a4c09a1a60de6c9e7504"
     }
   },
-  "signature": "81d033c242d29f7a27f7c69316e32cf812f9d0249ca0c79254225ff01501a758140093a22123ae5b509b7b24ba7d13c586b952096d36f6bca112c5fc83477d0a"
+  "signature": "1dcc5b89a805d325d871664557abc75af290a7b360f9aa00986493ff77c0a8efd326ef7df95ad6b3f106ff31466378f9beebc4cb3ec4f48bf78f88e1f1989007"
 }
